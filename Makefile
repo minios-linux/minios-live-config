@@ -15,10 +15,20 @@ LANGUAGES = $(shell cd manpages/po && ls)
 
 SCRIPTS = backend/*/*.init frontend/* components/*
 CAPABILITIES_JSON = capabilities/minios-live-config.json
+CC ?= cc
+PKG_CONFIG ?= pkg-config
+CFLAGS ?= -O2 -g
+GLIB_CFLAGS = $(shell $(PKG_CONFIG) --cflags glib-2.0)
+GLIB_LIBS = $(shell $(PKG_CONFIG) --libs glib-2.0)
+MERGER = build/minios-update-dpkg-merge
+MERGER_SOURCE = src/minios-update-dpkg-merge.c
+STATE_TOOL = build/minios-dpkg-state
+
+.PHONY: all build test test-sanitize install clean distclean reinstall
 
 all: build
 
-test:
+test: build
 	@echo -n "Checking for syntax errors"
 
 	@for SCRIPT in $(SCRIPTS); \
@@ -33,13 +43,33 @@ test:
 	@./scripts/validate-capabilities "$(CAPABILITIES_JSON)"
 	@echo " done."
 
-	@perl -c scripts/minios-update-dpkg-merge >/dev/null
+	@sh tests/minios-update-dpkg-native.sh
+	@sh tests/dpkg-state.sh "$(CURDIR)/$(STATE_TOOL)"
 	@bats tests/*.bats
 
-build:
-	@echo "Nothing to build."
+build: $(MERGER) $(STATE_TOOL)
 
-install:
+$(STATE_TOOL): src/minios-dpkg-state.c Makefile
+	mkdir -p build
+	$(CC) $(CPPFLAGS) $(GLIB_CFLAGS) $(CFLAGS) -std=c11 -Wall -Wextra $(LDFLAGS) -o $@ $< $(GLIB_LIBS)
+
+$(MERGER): $(MERGER_SOURCE) Makefile
+	mkdir -p build
+	$(CC) $(CPPFLAGS) $(GLIB_CFLAGS) $(CFLAGS) -std=c11 -Wall -Wextra $(LDFLAGS) -o $@ $< $(GLIB_LIBS)
+
+build/minios-update-dpkg-merge-sanitize: $(MERGER_SOURCE) Makefile
+	mkdir -p build
+	$(CC) $(CPPFLAGS) $(GLIB_CFLAGS) $(CFLAGS) -O1 -g -std=c11 -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie $(LDFLAGS) -o $@ $< $(GLIB_LIBS)
+
+build/minios-dpkg-state-sanitize: src/minios-dpkg-state.c Makefile
+	mkdir -p build
+	$(CC) $(CPPFLAGS) $(GLIB_CFLAGS) $(CFLAGS) -O1 -g -std=c11 -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie $(LDFLAGS) -o $@ $< $(GLIB_LIBS)
+
+test-sanitize: build/minios-update-dpkg-merge-sanitize build/minios-dpkg-state-sanitize
+	MERGE_C_BINARY=$(CURDIR)/build/minios-update-dpkg-merge-sanitize sh tests/minios-update-dpkg-native.sh
+	sh tests/dpkg-state.sh "$(CURDIR)/build/minios-dpkg-state-sanitize"
+
+install: build
 	# Installing backend
 	mkdir -p $(DESTDIR)/etc/init.d
 	cp backend/sysvinit/live-config.init $(DESTDIR)/etc/init.d/live-config
@@ -55,7 +85,8 @@ install:
 	cp frontend/live-* $(DESTDIR)/usr/bin
 	cp frontend/minios-* $(DESTDIR)/usr/sbin
 	cp frontend/*.sh $(DESTDIR)/usr/lib/live/
-	install -m 0755 scripts/minios-update-dpkg-merge $(DESTDIR)/usr/lib/live/minios-update-dpkg-merge
+	install -m 0755 $(MERGER) $(DESTDIR)/usr/lib/live/minios-update-dpkg-merge
+	install -m 0755 $(STATE_TOOL) $(DESTDIR)/usr/bin/minios-dpkg-state
 	cp components/* $(DESTDIR)/usr/lib/live/config
 
 	mkdir -p $(DESTDIR)/var/lib/live/config
@@ -90,7 +121,7 @@ install:
 	done
 
 clean:
-	@echo "Nothing to clean."
+	rm -rf build
 
 distclean: clean
 	@echo "Nothing to distclean."

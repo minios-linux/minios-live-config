@@ -1,4 +1,5 @@
 # Debian build artifacts
+/build/
 /.pc/
 /obj-*/
 /*.build
@@ -15,6 +16,7 @@ debian/*.log
 debian/*.substvars
 debian/*.debhelper
 debian/minios-live-config/
+debian/minios-dpkg-state/
 debian/minios-live-config-doc/
 debian/minios-live-config-systemd/
 debian/minios-live-config-sysvinit/

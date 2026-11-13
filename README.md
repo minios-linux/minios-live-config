@@ -63,11 +63,29 @@ See `live-config(7)` for all boot parameters and variables and `capabilities/REA
 
 ## Development
 
-`make test` requires Bats and runs the regression suites on both Bionic and
-Trixie alongside shell syntax and capabilities validation.
+### Module package state (format 1)
+
+Package-bearing modules must contain decomposed `var/lib/dpkg/status.d` metadata.
+Legacy modules containing a full `var/lib/dpkg/status` are rejected. Rebuild the
+entire module chain when upgrading to live-config 12. The running system retains
+an ordinary writable status file; decomposition happens only during module export.
+The lightweight `minios-dpkg-state` binary package is built from this same source
+and is usable on build hosts without installing a live-config backend.
+See [the format](doc/dpkg-state.md) and [integration points](doc/dpkg-state-integration.md).
+
+The dpkg merge helper is built from `src/minios-update-dpkg-merge.c` and installed
+at `/usr/lib/live/minios-update-dpkg-merge`. It reconciles mounted-module state
+with the full status database in persistent changes and the previous module-only
+baseline. The frontend retains responsibility for locking and atomic publication.
+
+Building requires a C11 compiler, pkg-config and GLib development headers.
+`make test` also requires Bats and jq and runs shell regression suites alongside
+syntax and capabilities validation. The native helper tests require only standard
+shell utilities. `make test-sanitize` runs them with ASan and UBSan.
 
 ```bash
 make test
+make test-sanitize
 make install DESTDIR=/tmp/minios-live-config
 make -C manpages build
 ```

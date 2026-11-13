@@ -1,5 +1,7 @@
 #!/usr/bin/make -f
 
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
 # Don't build live-config-sysvinit on Ubuntu since Ubuntu doesn't offer sysvinit
 ifeq (yes,$(shell dpkg-vendor --derives-from Ubuntu && echo yes))
 SUPPORT_SYSVINIT := -Nminios-live-config-sysvinit

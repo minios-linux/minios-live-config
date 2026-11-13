@@ -2,8 +2,7 @@ Source: minios-live-config
 Maintainer: crims0n <crims0n@minios.dev>
 Section: misc
 Priority: optional
-Build-Depends: bats, debhelper (>= 11), jq
-Build-Depends-Indep: lsb-release
+Build-Depends: bats, debhelper (>= 11), jq, libglib2.0-dev, lsb-release, pkg-config
 Rules-Requires-Root: no
 Standards-Version: 4.6.2
 Vcs-Browser: https://github.com/minios-linux/minios-live-config
@@ -11,12 +10,12 @@ Vcs-Git: https://github.com/minios-linux/minios-live-config.git
 Homepage: https://github.com/minios-linux/minios-live-config
 
 Package: minios-live-config
-Architecture: all
+Architecture: any
 Depends: minios-live-config-systemd | minios-live-config-backend,
          bash (>= 4.0),
-         perl,
-         libdpkg-perl,
          util-linux,
+         minios-dpkg-state (= ${binary:Version}),
+         ${shlibs:Depends},
          ${misc:Depends}
 Recommends: iproute2 | iproute,
             keyboard-configuration,
@@ -43,6 +42,15 @@ Description: Live System Configuration Components
  .
  In addition to live-config, a backend for an init system is required, such as
  live-config-systemd.
+
+Package: minios-dpkg-state
+Architecture: any
+Section: admin
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: module package-state decomposition and assembly for MiniOS
+ Exports package-state changes as validated per-record module metadata and
+ assembles ordinary dpkg status files. Provides build-root preparation and
+ private staging export without live configuration or init backend dependencies.
 
 Package: minios-live-config-doc
 Architecture: all

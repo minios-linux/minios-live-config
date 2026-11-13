@@ -2,7 +2,7 @@
 
 setup() {
     ROOT=$(CDPATH= cd -- "$BATS_TEST_DIRNAME/.." && pwd)
-    MERGER=$ROOT/scripts/minios-update-dpkg-merge
+    MERGER=$ROOT/build/minios-update-dpkg-merge
     FRONTEND=$ROOT/frontend/minios-update-dpkg
     WORK=$(mktemp -d "${TMPDIR:-/tmp}/minios-dpkg-merge-test.XXXXXX")
     mkdir -p "$WORK/info"

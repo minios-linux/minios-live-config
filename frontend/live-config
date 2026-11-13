@@ -24,6 +24,7 @@
 #set -e
 
 . /usr/lib/live/init-config.sh
+. /usr/lib/live/config.sh
 
 DEBIAN_FRONTEND="noninteractive"
 DEBIAN_PRIORITY="critical"
@@ -184,6 +185,15 @@ Main ()
 	esac
 
 	# Configuring system
+	# Module images contain status.d only. Materialize dpkg state synchronously
+	# before any component can query or reconfigure packages, in every module mode.
+	_BUNDLES="$(get_live_bundles_path)"
+	_CHANGES="$(get_live_changes_path)"
+	if [ -d "${_CHANGES}/changes" ] && [ -d "${_CHANGES}/workdir" ]; then
+		_CHANGES="${_CHANGES}/changes"
+	fi
+	/usr/sbin/minios-update-dpkg "${_BUNDLES}" "${_CHANGES}" || exit 1
+
 	_COMPONENTS="$(echo ${_COMPONENTS} | sed -e 's| |\n|g' | sort -u)"
 
 	for _COMPONENT in ${_COMPONENTS}

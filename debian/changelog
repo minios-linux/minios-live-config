@@ -1,3 +1,27 @@
+minios-live-config (12.0.0) unstable; urgency=medium
+
+  * Require decomposed module dpkg state; old monolithic module databases
+    are no longer accepted and all package-bearing modules must be rebuilt.
+  * Build minios-dpkg-state from this source as a separate lightweight package
+    for module producers and native-install source assembly.
+  * Materialize normal writable status before live configuration and reconcile
+    persistent changes against the previous module baseline.
+  * Keep decomposition confined to module export and preserve ordinary dpkg
+    state in persistence snapshots.
+
+ -- crims0n <crims0n@minios.dev>  Fri, 13 Nov 2026 15:31:33 +0300
+
+minios-live-config (11.0.5.26) unstable; urgency=medium
+
+  * Replace the Perl dpkg merge helper with an integrated native C binary,
+    preserving module baseline and persistent changes reconciliation.
+  * Build the main package for each architecture and resolve GLib dependencies
+    automatically; remove runtime dependencies on perl and libdpkg-perl.
+  * Add shell regression tests for version ordering, persistent state and
+    input/output failures, and support native helper sanitizer checks.
+
+ -- crims0n <crims0n@minios.dev>  Thu, 12 Nov 2026 19:42:32 +0300
+
 minios-live-config (11.0.5.25) unstable; urgency=medium
 
   * Preserve live user account data when merging a standard OverlayFS
