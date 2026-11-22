@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+remove|purge)
+    # Remove only our exact non-usrmerged compatibility link, never the unit
+    # itself, an administrator's replacement or a mask.
+    if [ "$(readlink /lib/systemd/system/live-config.service 2>/dev/null || :)" = \
+         /usr/lib/systemd/system/live-config.service ]; then
+        rm -f /lib/systemd/system/live-config.service
+    fi
+    ;;
+esac
+
+#DEBHELPER#
+exit 0

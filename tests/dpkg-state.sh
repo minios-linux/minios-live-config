@@ -59,6 +59,8 @@ cmp "$WORK/session" "$WORK/result"
 if "$TOOL" pack "$WORK/legacy" 2>"$WORK/error"; then exit 1; fi
 grep -q 'missing build baseline' "$WORK/error"
 cmp "$WORK/base" "$WORK/legacy/var/lib/dpkg/status"
+if "$TOOL" prepare "$WORK/legacy" "$WORK/legacy" 2>"$WORK/error"; then exit 1; fi
+grep -q 'legacy module status' "$WORK/error"
 "$TOOL" pack "$WORK/legacy" /dev/null
 "$TOOL" compose "$WORK/result" "$WORK/legacy"
 cmp "$WORK/base" "$WORK/result"
@@ -93,7 +95,36 @@ if "$TOOL" pack "$WORK/pending" /dev/null 2>"$WORK/error"; then exit 1; fi
 grep -q 'pending dpkg updates' "$WORK/error"
 cmp "$WORK/base" "$WORK/pending/var/lib/dpkg/status"
 test ! -e "$WORK/pending/var/lib/dpkg/status.d"
+rm "$WORK/pending/var/lib/dpkg/status"
+for command in pack validate; do
+    if "$TOOL" "$command" "$WORK/pending" 2>"$WORK/error"; then exit 1; fi
+    grep -q 'pending dpkg updates' "$WORK/error"
+done
+for status in 'hold ok bogus' 'install ok installed'; do
+    printf 'Package: sample\nStatus: %s\nArchitecture: amd64\n\n' "$status" >"$WORK/bad"
+    if "$TOOL" split /dev/null "$WORK/bad" "$WORK/rejected" 2>"$WORK/error"; then exit 1; fi
+done
+mkdir -p "$WORK/selection/var/lib/dpkg"
+printf 'Package:   sample\nStatus: hold ok not-installed\nArchitecture: amd64\n\n' >"$WORK/new"
+"$TOOL" split /dev/null "$WORK/new" "$WORK/selection/var/lib/dpkg/status.d"
+"$TOOL" compose "$WORK/result" "$WORK/selection"
+cmp "$WORK/new" "$WORK/result"
 printf 'Incomplete dpkg transaction export rejected: passed\n'
+for version in x:1 1: 2147483648:1 1-; do
+    rec sample amd64 "$version" >"$WORK/bad"
+    if "$TOOL" split /dev/null "$WORK/bad" "$WORK/rejected" 2>"$WORK/error"; then exit 1; fi
+    grep -q 'invalid Version' "$WORK/error"
+done
+
+db="$WORK/interrupted/var/lib/dpkg"
+mkdir -p "$db/.minios-merge/pending"
+cp "$WORK/after" "$db/status"
+cp "$WORK/base" "$db/.minios-merge/status.base"
+cp "$WORK/after" "$db/.minios-merge/pending/base"
+if "$TOOL" pack "$WORK/interrupted" 2>"$WORK/error"; then exit 1; fi
+grep -q 'unfinished status publication' "$WORK/error"
+cmp "$db/status" "$db/.minios-merge/pending/base"
+test ! -e "$db/status.d"
 
 mkdir -p "$WORK/locked/var/lib/dpkg"
 "$TOOL" locked "$WORK/locked" sh -c '

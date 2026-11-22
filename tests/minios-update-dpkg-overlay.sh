@@ -29,6 +29,9 @@ install -m755 "$FRONTEND" "$WORK/lower/usr/bin/minios-update-dpkg"
 install -m755 "$MERGER" "$WORK/lower/usr/lib/live/minios-update-dpkg-merge"
 STATE_TOOL=${5:-$ROOT/build/minios-dpkg-state}
 install -m755 "$STATE_TOOL" "$WORK/lower/usr/bin/minios-dpkg-state"
+mkdir -p "$WORK/lower/run/initramfs"
+printf '%s\n' '/run/session-upper=rw' '/modules/extra=rr+wh' '/modules/core=rr+wh' \
+    >"$WORK/lower/run/initramfs/minios-aufs-branches"
 printf 'minios_debug_enabled() { return 1; }\n' >"$WORK/lower/usr/lib/live/config.sh"
 printf 'Package: corepkg\nStatus: install ok installed\nArchitecture: amd64\nVersion: 1.0\n\n' \
     >"$WORK/lower/modules/core/var/lib/dpkg/status"
@@ -54,6 +57,6 @@ chroot "$WORK/merged" /bin/bash -c '
 chroot "$WORK/merged" /usr/bin/minios-update-dpkg /modules /run/session-upper
 grep -q '^Package: corepkg$' "$WORK/merged/var/lib/dpkg/status"
 grep -q '^Package: localpkg$' "$WORK/merged/var/lib/dpkg/status"
-! grep -q '^Package: removedpkg$' "$WORK/merged/var/lib/dpkg/status"
-! grep -q '^Package: localpkg$' "$WORK/upper/var/lib/dpkg/.minios-merge/status.base"
+if grep -q '^Package: removedpkg$' "$WORK/merged/var/lib/dpkg/status" ||
+   grep -q '^Package: localpkg$' "$WORK/upper/var/lib/dpkg/.minios-merge/status.base"; then exit 1; fi
 printf 'PASS: merged-only writes, upper-only delta, removed modules and frontend lock\n'

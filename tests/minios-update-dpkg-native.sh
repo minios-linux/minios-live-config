@@ -18,10 +18,11 @@ reset_case() {
     rm -rf "$WORK/info"
     mkdir "$WORK/info"
     for f in modules current previous expected; do : >"$WORK/$f"; done
+    PREVIOUS_INPUT="$WORK/previous"
     rm -f "$WORK/base" "$WORK/final"
 }
 merge() {
-    "$MERGER" "$WORK/modules" "$WORK/current" "$WORK/previous" \
+    "$MERGER" "$WORK/modules" "$WORK/current" "$PREVIOUS_INPUT" \
         "$WORK/info" "$WORK/base" "$WORK/final"
 }
 expect_failure() {
@@ -122,6 +123,7 @@ merge
 cmp "$WORK/modules" "$WORK/final"
 : >"$WORK/current"
 touch "$WORK/info/.wh.pkg.list"
+PREVIOUS_INPUT=/dev/null
 merge
 test ! -s "$WORK/final"
 

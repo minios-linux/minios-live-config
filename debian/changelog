@@ -1,3 +1,24 @@
+minios-live-config (12.0.2) unstable; urgency=medium
+
+  * Make the canonical live-config unit discoverable by old Bionic systemd
+    helpers on non-usrmerged installations, without replacing admin masks.
+  * Remove only the package-owned compatibility link on removal or purge.
+  * Test legacy and merged-/usr service layouts and administrator overrides.
+
+ -- crims0n <crims0n@minios.dev>  Sun, 22 Nov 2026 03:23:20 +0300
+
+minios-live-config (12.0.1) unstable; urgency=medium
+
+  * Resolve boot and runtime module paths in union order before rebuilding
+    dpkg status. Recover interrupted publication without discarding local
+    changes, and leave dpkg's statoverride file intact.
+  * Preserve local selections and trigger state across module changes.
+    Match writable package metadata by exact package and architecture.
+  * Reject invalid module records, pending dpkg journals and legacy build
+    layers before export. Accept valid not-installed records without Version.
+
+ -- crims0n <crims0n@minios.dev>  Sat, 21 Nov 2026 18:18:48 +0300
+
 minios-live-config (12.0.0) unstable; urgency=medium
 
   * Require decomposed module dpkg state; old monolithic module databases

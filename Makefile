@@ -44,6 +44,7 @@ test: build
 	@echo " done."
 
 	@sh tests/minios-update-dpkg-native.sh
+	@sh tests/minios-update-dpkg-regressions.sh
 	@sh tests/dpkg-state.sh "$(CURDIR)/$(STATE_TOOL)"
 	@bats tests/*.bats
 
@@ -67,6 +68,7 @@ build/minios-dpkg-state-sanitize: src/minios-dpkg-state.c Makefile
 
 test-sanitize: build/minios-update-dpkg-merge-sanitize build/minios-dpkg-state-sanitize
 	MERGE_C_BINARY=$(CURDIR)/build/minios-update-dpkg-merge-sanitize sh tests/minios-update-dpkg-native.sh
+	MERGE_C_BINARY=$(CURDIR)/build/minios-update-dpkg-merge-sanitize sh tests/minios-update-dpkg-regressions.sh
 	sh tests/dpkg-state.sh "$(CURDIR)/build/minios-dpkg-state-sanitize"
 
 install: build

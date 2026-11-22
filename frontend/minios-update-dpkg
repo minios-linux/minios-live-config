@@ -5,7 +5,7 @@
 usage() {
     cat <<USAGE
 Builds a common dpkg database from all bundles
-    Usage:   $0 [bundles mount points location] [optional: changes location]
+    Usage:   $0 BUNDLES CHANGES
     Example: $0 /run/initramfs/memory/bundles /run/initramfs/memory/changes
 USAGE
 }
@@ -31,6 +31,8 @@ STATE_TOOL=/usr/bin/minios-dpkg-state
     echo "Bundles directory not found: $BUNDLES" >&2
     exit 1
 }
+[ -d "$CHANGES" ] || { echo "Changes directory not found: $CHANGES" >&2; exit 1; }
+BUNDLES=$(realpath -e -- "$BUNDLES") || exit 1
 if [ "$(id -u)" -ne 0 ]; then
     echo "This script must be run as root!" >&2
     exit 1
@@ -44,11 +46,6 @@ fi
     echo "Missing module dpkg state tool: $STATE_TOOL" >&2
     exit 1
 }
-command -v flock >/dev/null 2>&1 || {
-    echo "Required command not found: flock" >&2
-    exit 1
-}
-
 # OFD locks on dpkg's own lock files conflict with apt/dpkg POSIX locks and
 # remain held through this exec and all synchronous publication operations.
 if [ "${MINIOS_DPKG_LOCKED:-}" != 1 ]; then
@@ -68,13 +65,6 @@ if minios_debug_enabled; then
     BASH_XTRACEFD=19
     set -x
 fi
-mkdir -p /run/lock
-
-# Boot-time live-config and runtime sb changes can request a refresh at the
-# same time.  Never let two writers rebuild /var/lib/dpkg/status concurrently.
-exec 9>/run/lock/minios-update-dpkg.lock
-flock -x 9 || exit 1
-
 for UPDATE in "$DPKG_DIR"/updates/[0-9]*; do
     if [ -f "$UPDATE" ]; then
         echo "Pending dpkg updates; complete dpkg recovery before refreshing module state" >&2
@@ -82,104 +72,109 @@ for UPDATE in "$DPKG_DIR"/updates/[0-9]*; do
     fi
 done
 
-TEMP_STATOVERRIDE=$(mktemp /run/statoverride.XXXXXX) || exit 1
 TEMP_MODULE_STATUS=$(mktemp /run/dpkg_module_status.XXXXXX) || exit 1
 TEMP_STATUS=$(mktemp /run/dpkg_status.XXXXXX) || exit 1
 TEMP_BASE=$(mktemp /run/dpkg_base.XXXXXX) || exit 1
 TEMP_INFO=$(mktemp /run/dpkg_info.XXXXXX) || exit 1
-TEMP_INSTALL=""
-STATE_DIR=""
-BASELINE_STATUS=""
+STATE_DIR="$DPKG_DIR/.minios-merge"
+BASELINE_STATUS="$STATE_DIR/status.base"
 
 cleanup() {
-    rm -f -- "$TEMP_STATOVERRIDE" "$TEMP_MODULE_STATUS" "$TEMP_STATUS" "$TEMP_BASE" "$TEMP_INFO"
-    [ -z "$TEMP_INSTALL" ] || rm -f -- "$TEMP_INSTALL"
+    rm -f -- "$TEMP_MODULE_STATUS" "$TEMP_STATUS" "$TEMP_BASE" "$TEMP_INFO"
 }
-trap cleanup EXIT HUP INT TERM
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 
-atomic_replace() {
-    local SOURCE=$1 TARGET=$2 MODE=$3 DIR
-    DIR=$(dirname -- "$TARGET")
-    TEMP_INSTALL=$(mktemp "$DIR/.minios-dpkg.XXXXXX") || return 1
-    cat -- "$SOURCE" >"$TEMP_INSTALL" || return 1
-    chmod "$MODE" "$TEMP_INSTALL" || return 1
-    chown 0:0 "$TEMP_INSTALL" || return 1
-    mv -f -- "$TEMP_INSTALL" "$TARGET" || return 1
-    TEMP_INSTALL=""
-}
-
-# The baseline contains only records reconstructed from currently mounted
-# modules.  Comparing the writable status with this baseline on the next run
-# separates real session dpkg changes from the previously synthesized database.
-if [ -n "$CHANGES" ] && [ -d "$CHANGES" ]; then
-    # Write through the union; changing a mounted upper behind OverlayFS breaks copy-up.
-    STATE_DIR="$DPKG_DIR/.minios-merge"
-    if [ -L "$STATE_DIR" ]; then
-        echo "Refusing symlink dpkg merge state directory: $STATE_DIR" >&2
-        exit 1
-    fi
-    mkdir -p -- "$STATE_DIR" || exit 1
-    [ -d "$STATE_DIR" ] && [ ! -L "$STATE_DIR" ] || exit 1
-    BASELINE_STATUS="$STATE_DIR/status.base"
-fi
-
-# Preserve the historical statoverride merge behavior.  Unlike status, its
-# records are not package inventory and do not produce stale installed-package
-# entries when a module disappears.
-: >"$TEMP_STATOVERRIDE"
-for FILE in "$BUNDLES"/*/var/lib/dpkg/statoverride; do
-    [ -f "$FILE" ] && cat -- "$FILE" >>"$TEMP_STATOVERRIDE"
+# Only status is decomposed; statoverride is already a full dpkg-managed
+# file in the union. Recombining snapshots would duplicate overridden paths.
+die() { echo "minios-update-dpkg: $*" >&2; exit 1; }
+[[ ! -L $STATE_DIR ]] || die "invalid state directory: $STATE_DIR"
+mkdir -p -- "$STATE_DIR" || exit 1
+for file in "$BASELINE_STATUS" "$DPKG_STATUS_FILE"; do
+    [[ ! -L $file && ( ! -e $file || -f $file ) ]] || die "invalid target: $file"
 done
-if [ -n "$CHANGES" ] && [ -f "$CHANGES/var/lib/dpkg/statoverride" ]; then
-    cat -- "$CHANGES/var/lib/dpkg/statoverride" >>"$TEMP_STATOVERRIDE"
+PENDING="$STATE_DIR/pending"
+STAGING="$STATE_DIR/staging"
+
+# Once pending/status has moved into place, only finish the baseline.
+# Never replay a saved status over a subsequent dpkg transaction.
+finish_pending() {
+    mv -fT -- "$PENDING/base" "$BASELINE_STATUS" || return 1
+    sync "$BASELINE_STATUS" "$STATE_DIR" "$PENDING" || return 1
+}
+for dir in "$STAGING" "$PENDING"; do
+    [[ ! -L $dir && ( ! -e $dir || -d $dir ) ]] || die "invalid journal: $dir"
+done
+if [[ -d $PENDING ]]; then
+    if [[ -e $PENDING/status ]]; then
+        # Publication had not begun. Discard via rename, so another
+        # interruption during cleanup cannot be mistaken for a commit.
+        mv -T -- "$PENDING" "$STAGING" || exit 1
+    elif [[ -f $PENDING/base ]]; then
+        [[ -f $DPKG_STATUS_FILE ]] || die "missing published status"
+        finish_pending || exit 1
+    fi
+    [[ ! -d $PENDING ]] || rmdir -- "$PENDING" || exit 1
+    sync "$STATE_DIR" || exit 1
 fi
-sort -u "$TEMP_STATOVERRIDE" >"$TEMP_STATOVERRIDE.sorted" || exit 1
-mv -f -- "$TEMP_STATOVERRIDE.sorted" "$TEMP_STATOVERRIDE" || exit 1
-atomic_replace "$TEMP_STATOVERRIDE" "$DPKG_DIR/statoverride" 0644 || exit 1
+[[ ! -f $BASELINE_STATUS || -f $DPKG_STATUS_FILE ]] || die "baseline exists without writable status"
+if [[ -d $STAGING ]]; then
+    rm -f -- "$STAGING/status" "$STAGING/base" && rmdir -- "$STAGING" || exit 1
+fi
 
 MODULE_ROOTS=()
 # Prefer actual union precedence over filenames (runtime AUFS insertions are
 # not necessarily alphabetically ordered). Inventories are top-to-bottom.
 TOP_ROOTS=()
 STATE_ROOTS=("$CHANGES")
+add_branch() {
+    local root=$1
+    case "$root" in /memory/*) root="/run/initramfs$root";; esac
+    [[ -d $root ]] || die "unresolved union branch: $root"
+    root=$(realpath -e -- "$root") || exit 1
+    case "$root" in
+        "$BUNDLES"/*) TOP_ROOTS+=("$root") ;;
+        *) STATE_ROOTS+=("$root") ;;
+    esac
+}
 if [ -r /run/initramfs/minios-aufs-branches ]; then
     while IFS= read -r BRANCH; do
         ROOT=${BRANCH%=*}
-        case "$ROOT" in
-            "$BUNDLES"/*) [ -d "$ROOT" ] && TOP_ROOTS+=("$ROOT") ;;
-            *) [ -d "$ROOT" ] && STATE_ROOTS+=("$ROOT") ;;
-        esac
+        add_branch "$ROOT"
     done </run/initramfs/minios-aufs-branches
 else
     ROOT_OPTIONS=$(findmnt -n -o OPTIONS --target / 2>/dev/null || true)
     IFS=, read -r -a OPTIONS <<<"$ROOT_OPTIONS"
     for OPTION in "${OPTIONS[@]}"; do
         case "$OPTION" in
+            si=*)
+                session="/sys/fs/aufs/si_${OPTION#si=}"
+                [[ -r $session/br0 ]] || die "cannot read active AUFS branches: $session"
+                i=0
+                while [[ -e $session/br$i ]]; do
+                    IFS= read -r BRANCH <"$session/br$i" || die "cannot read $session/br$i"
+                    add_branch "${BRANCH%=*}"
+                    ((i+=1))
+                done
+                ;;
             lowerdir=*)
                 IFS=: read -r -a LOWERS <<<"${OPTION#lowerdir=}"
                 for ROOT in "${LOWERS[@]}"; do
                     printf -v ROOT '%b' "$ROOT"
-                    case "$ROOT" in
-                        "$BUNDLES"/*) [ -d "$ROOT" ] && TOP_ROOTS+=("$ROOT") ;;
-                        *) [ -d "$ROOT" ] && STATE_ROOTS+=("$ROOT") ;;
-                    esac
+                    add_branch "$ROOT"
                 done
                 ;;
         esac
     done
 fi
 for ((i=${#TOP_ROOTS[@]}-1; i>=0; i--)); do MODULE_ROOTS+=("${TOP_ROOTS[i]}"); done
-if [ "${#MODULE_ROOTS[@]}" -eq 0 ]; then
-for ROOT in "$BUNDLES"/*; do
-    [ -d "$ROOT" ] && MODULE_ROOTS+=("$ROOT")
-done
-fi
+(( ${#MODULE_ROOTS[@]} )) || die "no active module branches found for $BUNDLES"
 "$STATE_TOOL" compose "$TEMP_MODULE_STATUS" "${MODULE_ROOTS[@]}" || exit 1
 
 CURRENT_STATUS=/dev/null
 CHANGES_INFO=$TEMP_INFO
 PREVIOUS_BASE=/dev/null
-if [ -n "$STATE_DIR" ] && [ -f "$DPKG_STATUS_FILE" ]; then
+if [ -f "$DPKG_STATUS_FILE" ]; then
     # Format-1 modules cannot supply status. Any existing effective status is
     # writable/session state, including a restored read-only changes.sb layer.
     CURRENT_STATUS="$DPKG_STATUS_FILE"
@@ -188,14 +183,23 @@ for ROOT in "${STATE_ROOTS[@]}"; do
     [ -n "$ROOT" ] && [ -d "$ROOT/var/lib/dpkg/info" ] &&
         printf '%s\0' "$ROOT/var/lib/dpkg/info" >>"$TEMP_INFO"
 done
-if [ -n "$BASELINE_STATUS" ] && [ -f "$BASELINE_STATUS" ]; then
+if [ -f "$BASELINE_STATUS" ]; then
     PREVIOUS_BASE="$BASELINE_STATUS"
 fi
 
 "$MERGE_HELPER" "$TEMP_MODULE_STATUS" "$CURRENT_STATUS" "$PREVIOUS_BASE" \
     "$CHANGES_INFO" "$TEMP_BASE" "$TEMP_STATUS" || exit 1
 
-atomic_replace "$TEMP_STATUS" "$DPKG_STATUS_FILE" 0644 || exit 1
-if [ -n "$STATE_DIR" ]; then
-    atomic_replace "$TEMP_BASE" "$STATE_DIR/status.base" 0600 || exit 1
+if cmp -s "$TEMP_BASE" "$BASELINE_STATUS" && cmp -s "$TEMP_STATUS" "$DPKG_STATUS_FILE"; then exit 0; fi
+mkdir -m 0700 -- "$STAGING" &&
+    install -m 0644 "$TEMP_STATUS" "$STAGING/status" || exit 1
+if cmp -s "$TEMP_BASE" "$BASELINE_STATUS"; then
+    mv -fT -- "$STAGING/status" "$DPKG_STATUS_FILE" && rmdir -- "$STAGING" || exit 1
+    exit 0
 fi
+install -m 0600 "$TEMP_BASE" "$STAGING/base" &&
+    sync "$STAGING/status" "$STAGING/base" "$STAGING" &&
+    mv -T -- "$STAGING" "$PENDING" && sync "$STATE_DIR" "$DPKG_DIR" &&
+    mv -fT -- "$PENDING/status" "$DPKG_STATUS_FILE" &&
+    sync "$DPKG_DIR" "$PENDING" &&
+    finish_pending && rmdir -- "$PENDING" && sync "$STATE_DIR" || exit 1

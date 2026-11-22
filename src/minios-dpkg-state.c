@@ -105,12 +105,46 @@ static Record *parse_record(const char *text, const char *path) {
         name = g_ascii_strdown(line, colon - line);
         if (g_hash_table_contains(r->fields, name)) die("duplicate field %s in %s", name, path);
         char *start = colon + 1;
-        if (space(*start)) start++;
+        while (*start == ' ' || *start == '\t') start++;
         value = g_string_new(start);
     }
     field_finish(r, name, value);
     g_strfreev(lines);
     const char *pkg = get(r, "package"), *arch = get(r, "architecture");
+    char **tokens = g_strsplit_set(get(r, "status"), " \t\r\n", -1);
+    const char *words[3] = {NULL, NULL, NULL};
+    unsigned count = 0;
+    for (char **p = tokens; *p; p++) {
+        if (!**p) continue;
+        if (count == 3) die("invalid Status in %s", path);
+        words[count++] = *p;
+    }
+    if (count != 3 ||
+        !g_strv_contains((const char *[]){"unknown","install","hold","deinstall","purge",NULL}, words[0]) ||
+        !g_strv_contains((const char *[]){"ok","reinstreq",NULL}, words[1]) ||
+        !g_strv_contains((const char *[]){"not-installed","config-files","half-installed","unpacked",
+            "half-configured","triggers-awaited","triggers-pending","installed",NULL}, words[2]))
+        die("invalid Status in %s", path);
+    if (strcmp(words[2], "not-installed") && !*get(r, "version"))
+        die("missing Version in %s", path);
+    /* dpkg accepts some non-policy upstream spellings with warnings, but
+     * cannot load an invalid epoch, empty revision or embedded whitespace. */
+    char *version = g_strdup(get(r, "version"));
+    g_strchomp(version);
+    if (*get(r, "version")) {
+        char *colon = strchr(version, ':');
+        if (!*version || strpbrk(version, " \t\n\r\v\f") || g_str_has_suffix(version, "-"))
+            die("invalid Version in %s", path);
+        if (colon) {
+            char *end;
+            errno = 0;
+            long epoch = strtol(version, &end, 10);
+            if (errno || end == version || end != colon || epoch < 0 || epoch > G_MAXINT || !colon[1])
+                die("invalid Version epoch in %s", path);
+        }
+    }
+    g_free(version);
+    g_strfreev(tokens);
     if (!*pkg || !(g_ascii_islower(*pkg) || g_ascii_isdigit(*pkg))) die("invalid Package in %s", path);
     for (const char *p = pkg; *p; p++)
         if (!g_ascii_islower(*p) && !g_ascii_isdigit(*p) && !strchr("+.-", *p)) die("invalid Package in %s", path);
@@ -234,10 +268,12 @@ static GHashTable *load_records_dir(const char *path) {
     g_dir_close(dir);
     return result;
 }
+static void check_updates(const char *db);
 static void apply_module(GHashTable *state, const char *root) {
     check_db_path(root);
     char *db = g_build_filename(root, DB, NULL), *legacy = g_build_filename(db, "status", NULL);
     if (kind(legacy)) die("legacy module status is forbidden: %s; rebuild the module", legacy);
+    check_updates(db);
     const char *reserved[] = {"status-old", ".wh.status", ".wh.status-old", ".minios-build", ".minios-merge"};
     for (size_t i = 0; i < G_N_ELEMENTS(reserved); i++) {
         char *path = g_build_filename(db, reserved[i], NULL);
@@ -293,17 +329,21 @@ static void remove_tree(const char *path) {
 }
 static void prepare(const char *root, int count, char **roots) {
     check_db_path(root);
+    GHashTable *state = compose(count, roots);
     char *db = g_build_filename(root, DB, NULL), *status = g_build_filename(db, "status", NULL);
     char *build = g_build_filename(db, ".minios-build", NULL), *base = g_build_filename(build, "status.base", NULL);
     if (kind(build) && kind(build) != 2) die("invalid build baseline directory %s", build);
     if (kind(base)) { /* Resuming the same build keeps its original baseline. */
         if (kind(base) != 1 || kind(status) != 1) die("incomplete build state in %s", root);
-        g_free(db); g_free(status); g_free(build); g_free(base);
+        g_hash_table_destroy(state); g_free(db); g_free(status); g_free(build); g_free(base);
         return;
     }
     if (g_mkdir_with_parents(build, 0755)) die("cannot create %s", build);
     if (!kind(status) && !count) die("no build status or lower modules for %s", root);
-    GHashTable *state = kind(status) ? load(status) : compose(count, roots);
+    if (kind(status)) {
+        g_hash_table_destroy(state);
+        state = load(status);
+    }
     output(status, state); output(base, state);
     g_hash_table_destroy(state); g_free(db); g_free(status); g_free(build); g_free(base);
 }
@@ -318,13 +358,7 @@ static void prepare_lowers(const char *root, const char *list) {
     prepare(root, (int)roots->len, (char **)roots->pdata);
     g_ptr_array_free(roots, TRUE); g_strfreev(parts);
 }
-static void pack(const char *root, const char *explicit_base) {
-    check_db_path(root);
-    char *db = g_build_filename(root, DB, NULL), *status = g_build_filename(db, "status", NULL);
-    if (!kind(status)) {
-        GHashTable *state = records(); apply_module(state, root); g_hash_table_destroy(state);
-        g_free(db); g_free(status); return;
-    }
+static void check_updates(const char *db) {
     char *updates = g_build_filename(db, "updates", NULL);
     if (kind(updates)) {
         if (kind(updates) != 2) die("invalid dpkg updates directory: %s", updates);
@@ -336,10 +370,24 @@ static void pack(const char *root, const char *explicit_base) {
         g_dir_close(dir);
     }
     g_free(updates);
+}
+static void pack(const char *root, const char *explicit_base) {
+    check_db_path(root);
+    char *db = g_build_filename(root, DB, NULL), *status = g_build_filename(db, "status", NULL);
+    if (!kind(status)) {
+        GHashTable *state = records(); apply_module(state, root); g_hash_table_destroy(state);
+        g_free(db); g_free(status); return;
+    }
+    check_updates(db);
     char *build = g_build_filename(db, ".minios-build", NULL), *base = g_build_filename(build, "status.base", NULL);
     char *merge = g_build_filename(db, ".minios-merge", NULL), *merge_base = g_build_filename(merge, "status.base", NULL);
     if (kind(build) && kind(build) != 2) die("invalid build baseline directory %s", build);
     if (kind(merge) && kind(merge) != 2) die("invalid module baseline directory %s", merge);
+    if (!explicit_base && !kind(base)) {
+        char *pending = g_build_filename(merge, "pending", NULL);
+        if (kind(pending)) die("unfinished status publication in %s; refresh before exporting", merge);
+        g_free(pending);
+    }
     const char *before = explicit_base ? explicit_base : kind(base) ? base : kind(merge_base) ? merge_base : NULL;
     if (!before) die("missing build baseline for %s; supply BEFORE explicitly", root);
     char *target = g_build_filename(db, "status.d", NULL), *tmp = g_strconcat(target, ".new.XXXXXX", NULL);
@@ -373,6 +421,10 @@ static void locked(const char *root, char **command) {
             if (errno == EAGAIN || errno == EACCES) die("dpkg database is busy: %s", path);
             die("cannot acquire lock %s: %s", path, strerror(errno));
         }
+        char descriptor[32];
+        snprintf(descriptor, sizeof descriptor, "%d", held);
+        if (setenv(i ? "MINIOS_DPKG_DB_FD" : "MINIOS_DPKG_FRONTEND_FD", descriptor, 1))
+            die("cannot export lock descriptor");
         g_free(path);
     }
     execvp(command[0], command);

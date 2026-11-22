@@ -4,6 +4,16 @@ set -e
 
 case "$1" in
 configure)
+    # init-system-helpers 1.51 (Bionic) cannot discover /usr/lib units.
+    # On merged-/usr /lib resolves to the canonical directory already.
+    # Do not replace an administrator's unit or mask at the legacy path.
+    if [ -f /usr/lib/systemd/system/live-config.service ] &&
+       [ ! -e /lib/systemd/system/live-config.service ] &&
+       [ ! -L /lib/systemd/system/live-config.service ]; then
+        mkdir -p /lib/systemd/system
+        ln -s /usr/lib/systemd/system/live-config.service \
+            /lib/systemd/system/live-config.service
+    fi
     if command -v deb-systemd-helper >/dev/null; then
         deb-systemd-helper enable live-config.service >/dev/null || true
     fi

@@ -5,8 +5,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: live-config\n"
-"POT-Creation-Date: 2026-09-25 18:02+0300\n"
-"PO-Revision-Date: 2026-09-25 15:02+0000\n"
+"POT-Creation-Date: 2026-11-22 03:23+0300\n"
+"PO-Revision-Date: 2026-11-22 00:23+0000\n"
 "Last-Translator: crims0n <crims0n@minios.dev>\n"
 "Language-Team: none\n"
 "Language: pt\n"
@@ -24,14 +24,14 @@ msgstr "LIVE-CONFIG"
 #. type: TH
 #: en/live-config.7:11
 #, no-wrap
-msgid "2026-09-25"
-msgstr "2026-09-25"
+msgid "2026-11-13"
+msgstr "2026-11-13"
 
 #. type: TH
 #: en/live-config.7:11
 #, no-wrap
-msgid "12.0.0"
-msgstr "12.0.0"
+msgid "12.0.2"
+msgstr "12.0.2"
 
 #. type: TH
 #: en/live-config.7:11
