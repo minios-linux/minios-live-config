@@ -18,6 +18,7 @@ Depends: minios-live-config-systemd | minios-live-config-backend,
          ${shlibs:Depends},
          ${misc:Depends}
 Recommends: iproute2 | iproute,
+            minios-data-path,
             keyboard-configuration,
             minios-live-config-doc,
             locales | locales-all,

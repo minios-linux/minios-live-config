@@ -121,6 +121,54 @@ get_live_medium_path() {
     fi
 }
 
+# Return the selected content directory, not the mount containing it.
+# Only absence permits legacy discovery. An invalid marker must not redirect
+# a read or write to a different installation.
+get_live_data_path() {
+    local record
+    if [ -x /usr/bin/minios-data-path ]; then
+        /usr/bin/minios-data-path
+        return
+    fi
+
+    # With an older minios-tools package, only use default legacy paths when
+    # there is no boot selection to interpret. A broken record still counts.
+    for record in /run/initramfs/minios-data-path /run/initramfs/var/log/from.log \
+        /run/initramfs/log/from.log /run/initramfs/memory/toram; do
+        if [ -e "$record" ] || [ -L "$record" ]; then
+            return 2
+        fi
+    done
+    return 1
+}
+
+seed_live_config() {
+    local data source target=/etc/live/config.conf
+    [ ! -e "$target" ] && [ ! -L "$target" ] || return 0
+
+    if data=$(get_live_data_path); then
+        source=$data/config.conf
+    elif [ "$?" -eq 1 ]; then
+        for source in /lib/live/mount/medium/minios/config.conf /run/initramfs/memory/data/minios/config.conf; do
+            [ ! -f "$source" ] || break
+        done
+    else
+        return 0
+    fi
+
+    [ ! -f "$source" ] || cp -fp "$source" "$target"
+}
+
+apply_live_config_files() {
+    local action="$1" directory="$2" file found=false
+    for file in "$directory"/*; do
+        [ -f "$file" ] || continue
+        found=true
+        "$action" "file://$file"
+    done
+    [ "$found" = true ]
+}
+
 get_live_bundles_path() {
     # Returns the path to bundles directory
     if [ -d "/lib/live/mount/bundles" ]; then

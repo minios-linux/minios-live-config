@@ -65,30 +65,55 @@ Init() {
     fi
 }
 
-Config() {
+get_legacy_ssh_data_path() {
+    local from="${FROM:-}" medium iso root candidate base
+
     # Detect initramfs type for ISO path
     if [ -d "/lib/live/mount" ]; then
-        ISO_PATH="/lib/live/mount/iso"
+        iso="/lib/live/mount/iso"
     else
-        ISO_PATH="/run/initramfs/memory/iso"
+        iso="/run/initramfs/memory/iso"
     fi
 
-    if [ -z "$FROM" ] || echo "$FROM" | grep 'http://' || [ -d "$ISO_PATH" ]; then
-        FROM="minios"
-    elif [ -f /run/initramfs/log/from.log ]; then
-        FROM=$(cat /run/initramfs/log/from.log)
-    elif [ -f /run/initramfs/var/log/from.log ]; then
-        FROM=$(cat /run/initramfs/var/log/from.log)
-    fi
+    # The shared resolver handles authoritative boot records. Without a
+    # record, accept only verified bundle directories in the legacy mounts.
+    medium=$(get_live_medium_path)
+    [ -z "$medium" ] || medium=$(realpath -e -- "$medium" 2>/dev/null) || medium=
+    iso=$(realpath -e -- "$iso" 2>/dev/null) || iso=
+    case "$from" in
+    ''|http://*) from=minios ;;
+    *.iso)
+        [ -z "$iso" ] || medium=
+        from=minios
+        ;;
+    esac
 
-    # search for bundles in the mounted directory
-    if [ "$(find "$(get_live_medium_path)/$FROM" -maxdepth 1 -name "*.$BEXT" 2>/dev/null)" != "" ]; then
-        # we found at least one bundle/module here
-        FROM=$(echo "$(get_live_medium_path)/$FROM" | tr -s "/" | sed -r "s:/[^/]+/[.][.]/:/:g")
-    elif [ "$(find "$ISO_PATH/$FROM" -maxdepth 1 -name "*.$BEXT" 2>/dev/null)" != "" ]; then
-        FROM=$(echo "$ISO_PATH/$FROM" | tr -s "/" | sed -r "s:/[^/]+/[.][.]/:/:g")
+    for root in "$medium" "$iso"; do
+        [ -n "$root" ] || continue
+        candidate=$(realpath -e -- "$root/$from" 2>/dev/null) || continue
+        for base in "$medium" "$iso"; do
+            [ -n "$base" ] || continue
+            case "$candidate" in
+            "$base"|"$base"/*)
+                if [ -n "$(find "$candidate" -maxdepth 1 -name "*.$BEXT" -print -quit 2>/dev/null)" ]; then
+                    printf '%s\n' "$candidate"
+                    return 0
+                fi
+                ;;
+            esac
+        done
+    done
+    return 1
+}
+
+Config() {
+    if MEDIA=$(get_live_data_path); then
+        :
+    elif [ "$?" -eq 1 ]; then
+        MEDIA=$(get_legacy_ssh_data_path) || return 0
+    else
+        return 0
     fi
-    MEDIA="$FROM"
 
     echo "Checking if the media is writable or if TORAM mode is enabled"
     if ! test -w "$MEDIA" || [ "$TORAM" = "true" ]; then

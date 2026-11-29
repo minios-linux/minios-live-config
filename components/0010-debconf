@@ -39,8 +39,24 @@ Init ()
 	echo -n " debconf"
 }
 
+Apply_preseed ()
+{
+	local _SOURCE="$1" _TMPFILE
+	_TMPFILE="$(mktemp -t live-config.XXXXXXXX)" || return 1
+	case "$_SOURCE" in
+		file://*) cp -- "${_SOURCE#file://}" "$_TMPFILE" ;;
+		*)
+			Setup_network
+			wget --quiet "$_SOURCE" -O "$_TMPFILE"
+			;;
+	esac
+	debconf-set-selections < "$_TMPFILE"
+	rm -f "$_TMPFILE"
+}
+
 Config ()
 {
+	local _DATA _PRESEED
 	if [ -z "${LIVE_DEBCONF_PRESEED}" ]
 	then
 		exit 0
@@ -50,42 +66,22 @@ Config ()
 	do
 		case "${_PRESEED}" in
 			filesystem)
-				if ls /usr/lib/live/config-preseed/* 2>&1
-				then
-					_PRESEEDS="${_PRESEEDS} $(for _FILE in /usr/lib/live/config-preseed/*; do echo file://${_FILE}; done)"
-				fi
+				apply_live_config_files Apply_preseed /usr/lib/live/config-preseed
 				;;
 
 			medium)
-				if ls $(get_live_medium_path)/minios/config-preseed/* 2>&1
-				then
-					_PRESEEDS="${_PRESEEDS} $(for _FILE in $(get_live_medium_path)/minios/config-preseed/*; do echo file://${_FILE}; done)"
+				if _DATA=$(get_live_data_path); then
+					apply_live_config_files Apply_preseed "$_DATA/config-preseed"
+				elif [ "$?" -eq 1 ]; then
+					_DATA=$(get_live_medium_path)
+					[ -z "$_DATA" ] || apply_live_config_files Apply_preseed "$_DATA/minios/config-preseed"
 				fi
 				;;
 
 			*)
-				_PRESEEDS="${_PRESEEDS} ${_PRESEED}"
+				Apply_preseed "$_PRESEED"
 				;;
 		esac
-	done
-
-	for _PRESEED in ${_PRESEEDS}
-	do
-		_TMPFILE="$(mktemp -t live-config.XXXXXXXX)"
-
-		if echo "${_PRESEED}" | grep -qs file://
-		then
-			# local file
-			cp $(echo ${_PRESEED} | sed 's|file://||') "${_TMPFILE}"
-		else
-			# remote file
-			Setup_network
-
-			wget --quiet "${_PRESEED}" -O "${_TMPFILE}"
-		fi
-
-		debconf-set-selections < "${_TMPFILE}"
-		rm -f "${_TMPFILE}"
 	done
 
 	# Creating state file

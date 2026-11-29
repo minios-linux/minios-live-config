@@ -33,52 +33,49 @@ Init() {
 	echo -n " hooks"
 }
 
+Apply_hook() {
+	local _SOURCE="$1" _TMPFILE
+	_TMPFILE="$(mktemp -t live-config.XXXXXXXX)" || return 1
+	case "$_SOURCE" in
+		file://*) cp -- "${_SOURCE#file://}" "$_TMPFILE" ;;
+		*)
+			Setup_network
+			wget --quiet "$_SOURCE" -O "$_TMPFILE"
+			;;
+	esac
+	chmod 0755 "$_TMPFILE"
+	"$_TMPFILE"
+	rm -f "$_TMPFILE"
+}
+
 Config() {
+	local _DATA _HOOK ISO_PATH
 	for _HOOK in $(echo ${LIVE_HOOKS} | sed -e 's/|/ /g'); do
 		case "${_HOOK}" in
 		filesystem)
-			if ls /usr/lib/live/config-hooks/* 2>&1; then
-				_HOOKS="${_HOOKS} $(for _FILE in /usr/lib/live/config-hooks/*; do echo file://${_FILE}; done)"
-			fi
+			apply_live_config_files Apply_hook /usr/lib/live/config-hooks || :
 			;;
 
 		medium)
-			# Detect ISO path based on initramfs type
-			if [ -d "/lib/live/mount" ]; then
-				ISO_PATH="/lib/live/mount/iso"
-			else
-				ISO_PATH="/run/initramfs/memory/iso"
-			fi
-
-			if ls $(get_live_medium_path)/minios/config-hooks/* 2>&1; then
-				_HOOKS="${_HOOKS} $(for _FILE in $(get_live_medium_path)/minios/config-hooks/*; do echo file://${_FILE}; done)"
-			elif ls $ISO_PATH/minios/config-hooks/* 2>&1; then
-				_HOOKS="${_HOOKS} $(for _FILE in $ISO_PATH/minios/config-hooks/*; do echo file://${_FILE}; done)"
+			if _DATA=$(get_live_data_path); then
+				apply_live_config_files Apply_hook "$_DATA/config-hooks" || :
+			elif [ "$?" -eq 1 ]; then
+				if [ -d /lib/live/mount ]; then
+					ISO_PATH=/lib/live/mount/iso
+				else
+					ISO_PATH=/run/initramfs/memory/iso
+				fi
+				_DATA=$(get_live_medium_path)
+				if [ -z "$_DATA" ] || ! apply_live_config_files Apply_hook "$_DATA/minios/config-hooks"; then
+					apply_live_config_files Apply_hook "$ISO_PATH/minios/config-hooks" || :
+				fi
 			fi
 			;;
 
 		*)
-			_HOOKS="${_HOOKS} ${_HOOK}"
+			Apply_hook "$_HOOK"
 			;;
 		esac
-	done
-
-	for _HOOK in ${_HOOKS}; do
-		_TMPFILE="$(mktemp -t live-config.XXXXXXXX)"
-
-		if echo "${_HOOK}" | grep -qs file://; then
-			# local file
-			cp $(echo ${_HOOK} | sed 's|file://||') "${_TMPFILE}"
-		else
-			# remote file
-			Setup_network
-
-			wget --quiet "${_HOOK}" -O "${_TMPFILE}"
-		fi
-
-		chmod 0755 "${_TMPFILE}"
-		"${_TMPFILE}"
-		rm -f "${_TMPFILE}"
 	done
 }
 
