@@ -33,8 +33,8 @@ msgstr "2026-11-13"
 #. type: TH
 #: en/live-config.7:11
 #, no-wrap
-msgid "12.0.3"
-msgstr "12.0.3"
+msgid "12.0.4"
+msgstr "12.0.4"
 
 #. type: TH
 #: en/live-config.7:11

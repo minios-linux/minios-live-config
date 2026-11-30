@@ -2,13 +2,9 @@
 
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 
-# Don't build live-config-sysvinit on Ubuntu since Ubuntu doesn't offer sysvinit
-ifeq (yes,$(shell dpkg-vendor --derives-from Ubuntu && echo yes))
-SUPPORT_SYSVINIT := -Nminios-live-config-sysvinit
-endif
-
+# Bionic is the build baseline; the target selects its init backend.
 %:
-	dh $@ $(SUPPORT_SYSVINIT)
+	dh $@
 
 override_dh_auto_install:
 	dh_auto_install -- DESTDIR=debian/tmp

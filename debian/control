@@ -11,7 +11,7 @@ Homepage: https://github.com/minios-linux/minios-live-config
 
 Package: minios-live-config
 Architecture: any
-Depends: minios-live-config-systemd | minios-live-config-backend,
+Depends: minios-live-config-systemd | minios-live-config-sysvinit | minios-live-config-backend,
          bash (>= 4.0),
          util-linux,
          minios-dpkg-state (= ${binary:Version}),
