@@ -23,6 +23,8 @@ GLIB_LIBS = $(shell $(PKG_CONFIG) --libs glib-2.0)
 MERGER = build/minios-update-dpkg-merge
 MERGER_SOURCE = src/minios-update-dpkg-merge.c
 STATE_TOOL = build/minios-dpkg-state
+LOCK_SOURCE = src/minios-dpkg-lock.c
+LOCK_FILES = $(LOCK_SOURCE) src/minios-dpkg-lock.h
 
 .PHONY: all build test test-sanitize install clean distclean reinstall
 
@@ -50,21 +52,21 @@ test: build
 
 build: $(MERGER) $(STATE_TOOL)
 
-$(STATE_TOOL): src/minios-dpkg-state.c Makefile
+$(STATE_TOOL): src/minios-dpkg-state.c $(LOCK_FILES) Makefile
 	mkdir -p build
-	$(CC) $(CPPFLAGS) $(GLIB_CFLAGS) $(CFLAGS) -std=c11 -Wall -Wextra $(LDFLAGS) -o $@ $< $(GLIB_LIBS)
+	$(CC) $(CPPFLAGS) $(GLIB_CFLAGS) $(CFLAGS) -std=c11 -Wall -Wextra $(LDFLAGS) -o $@ $< $(LOCK_SOURCE) $(GLIB_LIBS)
 
-$(MERGER): $(MERGER_SOURCE) Makefile
+$(MERGER): $(MERGER_SOURCE) $(LOCK_FILES) Makefile
 	mkdir -p build
-	$(CC) $(CPPFLAGS) $(GLIB_CFLAGS) $(CFLAGS) -std=c11 -Wall -Wextra $(LDFLAGS) -o $@ $< $(GLIB_LIBS)
+	$(CC) $(CPPFLAGS) $(GLIB_CFLAGS) $(CFLAGS) -std=c11 -Wall -Wextra $(LDFLAGS) -o $@ $< $(LOCK_SOURCE) $(GLIB_LIBS)
 
-build/minios-update-dpkg-merge-sanitize: $(MERGER_SOURCE) Makefile
+build/minios-update-dpkg-merge-sanitize: $(MERGER_SOURCE) $(LOCK_FILES) Makefile
 	mkdir -p build
-	$(CC) $(CPPFLAGS) $(GLIB_CFLAGS) $(CFLAGS) -O1 -g -std=c11 -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie $(LDFLAGS) -o $@ $< $(GLIB_LIBS)
+	$(CC) $(CPPFLAGS) $(GLIB_CFLAGS) $(CFLAGS) -O1 -g -std=c11 -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie $(LDFLAGS) -o $@ $< $(LOCK_SOURCE) $(GLIB_LIBS)
 
-build/minios-dpkg-state-sanitize: src/minios-dpkg-state.c Makefile
+build/minios-dpkg-state-sanitize: src/minios-dpkg-state.c $(LOCK_FILES) Makefile
 	mkdir -p build
-	$(CC) $(CPPFLAGS) $(GLIB_CFLAGS) $(CFLAGS) -O1 -g -std=c11 -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie $(LDFLAGS) -o $@ $< $(GLIB_LIBS)
+	$(CC) $(CPPFLAGS) $(GLIB_CFLAGS) $(CFLAGS) -O1 -g -std=c11 -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie $(LDFLAGS) -o $@ $< $(LOCK_SOURCE) $(GLIB_LIBS)
 
 test-sanitize: build/minios-update-dpkg-merge-sanitize build/minios-dpkg-state-sanitize
 	MERGE_C_BINARY=$(CURDIR)/build/minios-update-dpkg-merge-sanitize sh tests/minios-update-dpkg-native.sh

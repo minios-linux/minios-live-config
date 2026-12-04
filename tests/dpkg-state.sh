@@ -128,7 +128,9 @@ test ! -e "$db/status.d"
 
 mkdir -p "$WORK/locked/var/lib/dpkg"
 "$TOOL" locked "$WORK/locked" sh -c '
-    if "$1" locked "$2" sh -c : 2>"$3"; then exit 1; fi
+    "$1" locked "$2" sh -c : || exit 1
+    if env -u MINIOS_DPKG_FRONTEND_FD -u MINIOS_DPKG_DB_FD \
+        "$1" locked "$2" sh -c : 2>"$3"; then exit 1; fi
     grep -q "dpkg database is busy" "$3"
 ' sh "$TOOL" "$WORK/locked" "$WORK/error"
 "$TOOL" locked "$WORK/locked" sh -c :

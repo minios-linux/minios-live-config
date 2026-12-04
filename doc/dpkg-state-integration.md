@@ -11,13 +11,24 @@
 | dir2sb | Require already prepared module metadata; refuse raw status without an explicit preceding pack operation |
 | Store / Module Manager | Delegate to minios-tools, with no separate status implementation |
 | Image Builder | Delegates captures to savechanges; raw customization overlays must not contain monolithic status |
-| live-config | Compose before package-aware boot components, then reconcile against writable status and previous baseline |
+| live-config | Before boot components run, assemble format-1 status and reconcile it with writable status and the previous baseline in both modes. With legacy modules, use the effective full status in `simple` or reconcile full module snapshots in `merged`. |
 | Installer BundleOverlay | Materialize a clean status from the selected module roots before native-install preflight and copy, including the copy fallback |
 | sb activation | Refresh full runtime status after branch changes |
 
-Existing modules must be rebuilt; there is no compatibility loader. The
-minios-dpkg-state package built by minios-live-config must be available on build hosts and in the core image
-before rebuilding a complete module chain. Publishing old producers together
-with the new consumer is not supported. Kernel installer records remain
-independent and must not be converted into this format. Native installation
-from module roots materializes its own clean full status, without session changes.
+New builds require the entire package-bearing chain in format 1. An in-place
+live-config upgrade can still boot an entirely legacy chain in simple or
+merged mode without installing `minios-dpkg-state`. Boot rejects mixed
+package metadata, and module export still uses format 1.
+The `config-module-mode` component's `merged` behavior (merging module users
+and groups and starting cache updates) is independent of dpkg status preparation.
+
+Install `minios-dpkg-state` on build hosts and explicitly include it in the
+core package list for a format-1 image.
+An APT rule shipped by live-config protects an already installed
+`minios-dpkg-state` from autoremove, including on upgraded format-1 systems.
+The package also suggests the helper so APT's default resolver keeps it in a
+combined upgrade and autoremove before the rule is installed. APT does not
+install suggestions by default, and explicit removal remains possible.
+Kernel installer records remain independent and must not be converted into
+this format. Native installation from module roots materializes its own clean
+full status, without session changes.

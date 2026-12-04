@@ -5,8 +5,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: live-config\n"
-"POT-Creation-Date: 2026-11-22 03:23+0300\n"
-"PO-Revision-Date: 2026-11-22 00:23+0000\n"
+"POT-Creation-Date: 2026-12-04 13:24+0300\n"
+"PO-Revision-Date: 2026-12-04 10:24+0000\n"
 "Last-Translator: crims0n <crims0n@minios.dev>\n"
 "Language-Team: none\n"
 "Language: ru\n"
@@ -25,14 +25,14 @@ msgstr "LIVE-CONFIG"
 #. type: TH
 #: en/live-config.7:11
 #, no-wrap
-msgid "2026-11-13"
-msgstr "2026-11-13"
+msgid "2026-12-04"
+msgstr "2026-12-04"
 
 #. type: TH
 #: en/live-config.7:11
 #, no-wrap
-msgid "12.0.4"
-msgstr "12.0.4"
+msgid "12.1.0"
+msgstr "12.1.0"
 
 #. type: TH
 #: en/live-config.7:11
@@ -203,7 +203,7 @@ msgstr ""
 "доступны для wget (http, ftp или file://)."
 
 #. type: Plain text
-#: en/live-config.7:43 en/live-config.7:115
+#: en/live-config.7:43 en/live-config.7:126
 msgid ""
 "If the file is placed on the live medium, it can be fetched with file:///run/"
 "initramfs/memory/data/I<FILE>, or with file:///I<FILE> if it is in the root "
@@ -298,7 +298,7 @@ msgid "B<live-config.network-address>=I<IPV4> | B<network-address>=I<IPV4>"
 msgstr "B<live-config.network-address>=I<IPV4> | B<network-address>=I<IPV4>"
 
 #. type: Plain text
-#: en/live-config.7:57 en/live-config.7:183
+#: en/live-config.7:57 en/live-config.7:194
 msgid "Sets the static IPv4 address."
 msgstr "Устанавливает статический IPv4-адрес."
 
@@ -647,26 +647,45 @@ msgid "B<live-config.module-mode>=simple|merged | B<module-mode>=simple|merged"
 msgstr "B<live-config.module-mode>=simple|merged | B<module-mode>=simple|merged"
 
 #. type: Plain text
-#: en/live-config.7:105
+#: en/live-config.7:112
 msgid ""
-"Allows you to specify the module mode for live configuration. When set to "
-"\"merged\", the system will update user accounts, rebuild caches, and "
-"refresh package settings so that configuration changes are dynamically "
-"integrated into the running system."
+"Selects the module mode for a live boot. The default is B<simple>.  With "
+"format-1 modules, live-config assembles the writable B</var/lib/dpkg/status> "
+"from the modules' B<status.d> metadata and reconciles it with saved changes "
+"in both modes, before running components.  With legacy modules, B<simple> "
+"uses the full status already visible in the live filesystem, while B<merged> "
+"reconciles the modules' full status snapshots with saved changes. A chain "
+"cannot mix legacy and format-1 package metadata."
 msgstr ""
-"Позволяет указать режим модуля для живой конфигурации. При установке в "
-"\"merged\" система обновит учетные записи пользователей, пересоберёт кэши и "
-"обновит параметры пакетов, чтобы изменения конфигурации были динамически "
-"интегрированы в работающую систему."
+"Выбирает режим модулей для live-загрузки. По умолчанию используется "
+"B<simple>. Для модулей формата 1 в обоих режимах live-config собирает "
+"доступный для записи B</var/lib/dpkg/status> из метаданных B<status.d> "
+"модулей и согласует его с сохранёнными изменениями до запуска компонентов. "
+"Для устаревших модулей в режиме B<simple> используется полная база "
+"состояния, уже доступная в файловой системе live-системы, а в режиме "
+"B<merged> полные снимки базы состояния модулей согласуются с сохранёнными "
+"изменениями. В одной цепочке нельзя смешивать устаревшие метаданные пакетов "
+"и метаданные формата 1."
+
+#. type: Plain text
+#: en/live-config.7:116
+msgid ""
+"Separately, in B<merged> mode the B<config-module-mode> component merges "
+"module users and groups and starts rebuilding system caches. This component "
+"does not prepare the dpkg database."
+msgstr ""
+"Кроме того, в режиме B<merged> компонент B<config-module-mode> объединяет "
+"пользователей и группы модулей и запускает перестроение системных кэшей. "
+"Этот компонент не подготавливает базу данных dpkg."
 
 #. type: IP
-#: en/live-config.7:105
+#: en/live-config.7:116
 #, no-wrap
 msgid "B<live-config.link-user-dirs> | B<link-user-dirs>"
 msgstr "B<live-config.link-user-dirs> | B<link-user-dirs>"
 
 #. type: Plain text
-#: en/live-config.7:107
+#: en/live-config.7:118
 msgid ""
 "Links the managed user directories to the configured path on the MiniOS data "
 "medium."
@@ -675,13 +694,13 @@ msgstr ""
 "настроенный путь на носителе данных MiniOS."
 
 #. type: IP
-#: en/live-config.7:107
+#: en/live-config.7:118
 #, no-wrap
 msgid "B<live-config.bind-user-dirs> | B<bind-user-dirs>"
 msgstr "B<live-config.bind-user-dirs> | B<bind-user-dirs>"
 
 #. type: Plain text
-#: en/live-config.7:109
+#: en/live-config.7:120
 msgid ""
 "Bind-mounts the managed user directories from the configured path on the "
 "MiniOS data medium. This option is mutually exclusive with link-user-dirs."
@@ -691,13 +710,13 @@ msgstr ""
 "user-dirs."
 
 #. type: IP
-#: en/live-config.7:109
+#: en/live-config.7:120
 #, no-wrap
 msgid "B<live-config.user-dirs-path>=I<PATH> | B<user-dirs-path>=I<PATH>"
 msgstr "B<live-config.user-dirs-path>=I<PATH> | B<user-dirs-path>=I<PATH>"
 
 #. type: Plain text
-#: en/live-config.7:111
+#: en/live-config.7:122
 msgid ""
 "Sets the media-relative path used by link-user-dirs or bind-user-dirs. The "
 "default is /minios/userdata."
@@ -706,13 +725,13 @@ msgstr ""
 "dirs или bind-user-dirs. Значение по умолчанию: /minios/userdata."
 
 #. type: IP
-#: en/live-config.7:111
+#: en/live-config.7:122
 #, no-wrap
 msgid "B<live-config.hooks>=filesystem|medium|I<URL1>|I<URL2>| ... |I<URLn> | B<hooks>=medium|filesystem|I<URL1>|I<URL2>| ... |I<URLn>"
 msgstr "B<live-config.hooks>=filesystem|medium|I<URL1>|I<URL2>| ... |I<URLn> | B<hooks>=medium|filesystem|I<URL1>|I<URL2>| ... |I<URLn>"
 
 #. type: Plain text
-#: en/live-config.7:113
+#: en/live-config.7:124
 msgid ""
 "Allows one to fetch and execute one or more arbitrary files. Note that the "
 "URLs must be fetchable by wget (http, ftp or file://), the files are "
@@ -730,7 +749,7 @@ msgstr ""
 "в /usr/share/doc/live-config/examples/hooks/."
 
 #. type: Plain text
-#: en/live-config.7:117
+#: en/live-config.7:128
 msgid ""
 "All hooks in /usr/lib/live/config-hooks/ in the root filesystem of the live "
 "system can be automatically enabled with the keyword 'filesystem'."
@@ -740,7 +759,7 @@ msgstr ""
 "'filesystem'."
 
 #. type: Plain text
-#: en/live-config.7:119
+#: en/live-config.7:130
 msgid ""
 "All hooks in /minios/config-hooks/ of the live medium can be automatically "
 "enabled with the keyword 'medium'."
@@ -749,7 +768,7 @@ msgstr ""
 "включены с помощью ключевого слова 'medium'."
 
 #. type: Plain text
-#: en/live-config.7:121
+#: en/live-config.7:132
 msgid ""
 "If several mechanisms are combined, then filesystem hooks are executed "
 "first, then medium hooks, and last the network hooks."
@@ -758,13 +777,13 @@ msgstr ""
 "файловой системы, затем хуки носителя, и, наконец, сетевые хуки."
 
 #. type: SS
-#: en/live-config.7:122
+#: en/live-config.7:133
 #, no-wrap
 msgid "Boot Parameters (shortcuts)"
 msgstr "Параметры загрузки (ярлыки)"
 
 #. type: Plain text
-#: en/live-config.7:124
+#: en/live-config.7:135
 msgid ""
 "For some common use cases where it would require to combine several "
 "individual parameters, B<live-config> provides shortcuts. This allows both "
@@ -776,13 +795,13 @@ msgstr ""
 "простоту."
 
 #. type: IP
-#: en/live-config.7:125
+#: en/live-config.7:136
 #, no-wrap
 msgid "B<live-config.noroot> | B<noroot>"
 msgstr "B<live-config.noroot> | B<noroot>"
 
 #. type: Plain text
-#: en/live-config.7:127
+#: en/live-config.7:138
 msgid ""
 "Disables root password setup and the MiniOS sudo and PolicyKit privilege "
 "grants."
@@ -791,13 +810,13 @@ msgstr ""
 "в MiniOS."
 
 #. type: IP
-#: en/live-config.7:127
+#: en/live-config.7:138
 #, no-wrap
 msgid "B<live-config.sudo-mode>=B<passwordless>|password|disabled | B<sudo-mode>=B<passwordless>|password|disabled"
 msgstr "B<live-config.sudo-mode>=B<passwordless>|password|disabled | B<sudo-mode>=B<passwordless>|password|disabled"
 
 #. type: Plain text
-#: en/live-config.7:129
+#: en/live-config.7:140
 msgid ""
 "Controls sudo setup for the live user. The default, and historical MiniOS "
 "behavior when unset, is B<passwordless>. The B<password> mode keeps sudo "
@@ -814,13 +833,13 @@ msgstr ""
 "и полностью отключает настройку прав суперпользователя."
 
 #. type: IP
-#: en/live-config.7:129
+#: en/live-config.7:140
 #, no-wrap
 msgid "B<live-config.polkit-mode>=B<passwordless>|password|disabled | B<polkit-mode>=B<passwordless>|password|disabled"
 msgstr "B<live-config.polkit-mode>=B<passwordless>|password|disabled | B<polkit-mode>=B<passwordless>|password|disabled"
 
 #. type: Plain text
-#: en/live-config.7:131
+#: en/live-config.7:142
 msgid ""
 "Controls MiniOS PolicyKit convenience rules. The default, and historical "
 "MiniOS behavior when unset, is B<passwordless>, which grants local "
@@ -841,13 +860,13 @@ msgstr ""
 "пользователем."
 
 #. type: IP
-#: en/live-config.7:131
+#: en/live-config.7:142
 #, no-wrap
 msgid "B<live-config.ssh-permit-root-login>=B<true>|false | B<ssh-permit-root-login>=B<true>|false"
 msgstr "B<live-config.ssh-permit-root-login>=B<true>|false | B<ssh-permit-root-login>=B<true>|false"
 
 #. type: Plain text
-#: en/live-config.7:133
+#: en/live-config.7:144
 msgid ""
 "Writes an OpenSSH PermitRootLogin policy when explicitly set and openssh-"
 "server is installed."
@@ -856,13 +875,13 @@ msgstr ""
 "установленном openssh-server."
 
 #. type: IP
-#: en/live-config.7:133
+#: en/live-config.7:144
 #, no-wrap
 msgid "B<live-config.ssh-password-authentication>=B<true>|false | B<ssh-password-authentication>=B<true>|false"
 msgstr "B<live-config.ssh-password-authentication>=B<true>|false | B<ssh-password-authentication>=B<true>|false"
 
 #. type: Plain text
-#: en/live-config.7:135
+#: en/live-config.7:146
 msgid ""
 "Writes an OpenSSH PasswordAuthentication policy when explicitly set and "
 "openssh-server is installed."
@@ -871,13 +890,13 @@ msgstr ""
 "установленном openssh-server."
 
 #. type: IP
-#: en/live-config.7:135
+#: en/live-config.7:146
 #, no-wrap
 msgid "B<live-config.xrdp-mode>=B<relaxed>|hardened|disabled | B<xrdp-mode>=B<relaxed>|hardened|disabled"
 msgstr "B<live-config.xrdp-mode>=B<relaxed>|hardened|disabled | B<xrdp-mode>=B<relaxed>|hardened|disabled"
 
 #. type: Plain text
-#: en/live-config.7:137
+#: en/live-config.7:148
 msgid ""
 "Controls XRDP posture when xrdp is installed. B<relaxed> preserves "
 "historical MiniOS defaults. B<hardened> binds XRDP to localhost, restores "
@@ -891,13 +910,13 @@ msgstr ""
 "если доступно."
 
 #. type: IP
-#: en/live-config.7:137
+#: en/live-config.7:148
 #, no-wrap
 msgid "B<live-config.x11-mode>=B<relaxed>|hardened | B<x11-mode>=B<relaxed>|hardened"
 msgstr "B<live-config.x11-mode>=B<relaxed>|hardened | B<x11-mode>=B<relaxed>|hardened"
 
 #. type: Plain text
-#: en/live-config.7:139
+#: en/live-config.7:150
 msgid ""
 "Controls MiniOS X11 convenience posture. B<relaxed> preserves historical "
 "compatibility. B<hardened> removes the permissive -ac X server option and "
@@ -909,13 +928,13 @@ msgstr ""
 "наличии."
 
 #. type: IP
-#: en/live-config.7:139
+#: en/live-config.7:150
 #, no-wrap
 msgid "B<live-config.issue-password-hints>=B<true>|false | B<issue-password-hints>=B<true>|false"
 msgstr "B<live-config.issue-password-hints>=B<true>|false | B<issue-password-hints>=B<true>|false"
 
 #. type: Plain text
-#: en/live-config.7:141
+#: en/live-config.7:152
 msgid ""
 "Controls whether /etc/issue shows the default MiniOS root/live password "
 "hints."
@@ -924,13 +943,13 @@ msgstr ""
 "умолчанию в MiniOS."
 
 #. type: IP
-#: en/live-config.7:141
+#: en/live-config.7:152
 #, no-wrap
 msgid "B<live-config.lockscreen-mode>=B<relaxed>|hardened | B<lockscreen-mode>=B<relaxed>|hardened"
 msgstr "B<live-config.lockscreen-mode>=B<relaxed>|hardened | B<lockscreen-mode>=B<relaxed>|hardened"
 
 #. type: Plain text
-#: en/live-config.7:143
+#: en/live-config.7:154
 msgid ""
 "Controls whether live-config relaxes screen locking. B<relaxed> preserves "
 "historical live-session convenience. B<hardened> avoids disabling GNOME "
@@ -942,13 +961,13 @@ msgstr ""
 "соответствующий файл присутствует."
 
 #. type: IP
-#: en/live-config.7:143
+#: en/live-config.7:154
 #, no-wrap
 msgid "B<live-config.noautologin> | B<noautologin>"
 msgstr "B<live-config.noautologin> | B<noautologin>"
 
 #. type: Plain text
-#: en/live-config.7:145
+#: en/live-config.7:156
 msgid ""
 "Prevents setup of both automatic console login and graphical autologin. "
 "Existing persistent configuration is not removed."
@@ -957,13 +976,13 @@ msgstr ""
 "автологина. Существующая постоянная конфигурация не удаляется."
 
 #. type: IP
-#: en/live-config.7:145
+#: en/live-config.7:156
 #, no-wrap
 msgid "B<live-config.nottyautologin> | B<nottyautologin>"
 msgstr "B<live-config.nottyautologin> | B<nottyautologin>"
 
 #. type: Plain text
-#: en/live-config.7:147
+#: en/live-config.7:158
 msgid ""
 "Prevents setup of automatic console login without affecting graphical "
 "autologin. Existing persistent configuration is not removed."
@@ -972,13 +991,13 @@ msgstr ""
 "графический автологин. Существующая постоянная конфигурация не удаляется."
 
 #. type: IP
-#: en/live-config.7:147
+#: en/live-config.7:158
 #, no-wrap
 msgid "B<live-config.nox11autologin> | B<nox11autologin>"
 msgstr "B<live-config.nox11autologin> | B<nox11autologin>"
 
 #. type: Plain text
-#: en/live-config.7:149
+#: en/live-config.7:160
 msgid ""
 "Prevents setup of graphical autologin without affecting console autologin. "
 "Existing persistent configuration is not removed."
@@ -987,37 +1006,37 @@ msgstr ""
 "консоли. Существующая постоянная конфигурация не удаляется."
 
 #. type: SS
-#: en/live-config.7:150
+#: en/live-config.7:161
 #, no-wrap
 msgid "Boot Parameters (special options)"
 msgstr "Параметры загрузки (специальные опции)"
 
 #. type: Plain text
-#: en/live-config.7:152
+#: en/live-config.7:163
 msgid "For special use cases there are some special boot parameters."
 msgstr ""
 "Для особых случаев использования существуют некоторые специальные параметры "
 "загрузки."
 
 #. type: IP
-#: en/live-config.7:153
+#: en/live-config.7:164
 #, no-wrap
 msgid "B<live-config.debug> | B<debug>"
 msgstr "B<live-config.debug> | B<debug>"
 
 #. type: Plain text
-#: en/live-config.7:155
+#: en/live-config.7:166
 msgid "Enables debug output in live-config."
 msgstr "Включает отладочный вывод в live-config."
 
 #. type: SS
-#: en/live-config.7:156
+#: en/live-config.7:167
 #, no-wrap
 msgid "Configuration Files"
 msgstr "Файлы конфигурации"
 
 #. type: Plain text
-#: en/live-config.7:158
+#: en/live-config.7:169
 msgid ""
 "B<live-config> can be configured (but not activated) through configuration "
 "files. Any supported boot parameter can be placed in B<LIVE_CONFIG_CMDLINE>, "
@@ -1031,7 +1050,7 @@ msgstr ""
 "параметр 'boot=live'."
 
 #. type: Plain text
-#: en/live-config.7:160
+#: en/live-config.7:171
 msgid ""
 "B<Note:> If configuration files are used, either (preferably) all boot "
 "parameters should be put into the B<LIVE_CONFIG_CMDLINE> variable, or "
@@ -1047,7 +1066,7 @@ msgstr ""
 "конфигурации."
 
 #. type: Plain text
-#: en/live-config.7:162
+#: en/live-config.7:173
 msgid ""
 "Configuration files are read from /etc/live/config.conf and /etc/live/"
 "config.conf.d/*.conf. At startup, minios/config.conf from the live medium is "
@@ -1062,7 +1081,7 @@ msgstr ""
 "config.conf.d подключаются после /etc/live/config.conf."
 
 #. type: Plain text
-#: en/live-config.7:164
+#: en/live-config.7:175
 msgid ""
 "Although the configuration files placed in the configuration directories do "
 "not require a particular name, it is suggested for consistency reasons to "
@@ -1077,7 +1096,7 @@ msgstr ""
 "получается имя файла, например 'progress-linux.conf')."
 
 #. type: Plain text
-#: en/live-config.7:166
+#: en/live-config.7:177
 msgid ""
 "The actual content of the configuration files consists of one or more of the "
 "following variables."
@@ -1086,24 +1105,24 @@ msgstr ""
 "следующих переменных."
 
 #. type: IP
-#: en/live-config.7:167
+#: en/live-config.7:178
 #, no-wrap
 msgid "B<LIVE_CONFIG_CMDLINE>=I<PARAMETER1> I<PARAMETER2> ... I<PARAMETERn>"
 msgstr "B<LIVE_CONFIG_CMDLINE>=I<ПАРАМЕТР1> I<ПАРАМЕТР2> ... I<ПАРАМЕТРn>"
 
 #. type: Plain text
-#: en/live-config.7:169
+#: en/live-config.7:180
 msgid "This variable corresponds to the bootloader command line."
 msgstr "Эта переменная соответствует командной строке загрузчика."
 
 #. type: IP
-#: en/live-config.7:169
+#: en/live-config.7:180
 #, no-wrap
 msgid "B<LIVE_CONFIG_COMPONENTS>=I<COMPONENT1>,I<COMPONENT2>, ... I<COMPONENTn>"
 msgstr "B<LIVE_CONFIG_COMPONENTS>=I<КОМПОНЕНТ1>,I<КОМПОНЕНТ2>, ... I<КОМПОНЕНТn>"
 
 #. type: Plain text
-#: en/live-config.7:171
+#: en/live-config.7:182
 msgid ""
 "This variable corresponds to the 'B<live-"
 "config.components>=I<COMPONENT1>,I<COMPONENT2>, ... I<COMPONENTn>' parameter."
@@ -1112,13 +1131,13 @@ msgstr ""
 "config.components>=I<КОМПОНЕНТ1>,I<КОМПОНЕНТ2>, ... I<КОМПОНЕНТn>'."
 
 #. type: IP
-#: en/live-config.7:171
+#: en/live-config.7:182
 #, no-wrap
 msgid "B<LIVE_CONFIG_NOCOMPONENTS>=I<COMPONENT1>,I<COMPONENT2>, ... I<COMPONENTn>"
 msgstr "B<LIVE_CONFIG_NOCOMPONENTS>=I<КОМПОНЕНТ1>,I<КОМПОНЕНТ2>, ... I<КОМПОНЕНТn>"
 
 #. type: Plain text
-#: en/live-config.7:173
+#: en/live-config.7:184
 msgid ""
 "This variable corresponds to the 'B<live-"
 "config.nocomponents>=I<COMPONENT1>,I<COMPONENT2>, ... I<COMPONENTn>' "
@@ -1128,13 +1147,13 @@ msgstr ""
 "config.nocomponents>=I<КОМПОНЕНТ1>,I<КОМПОНЕНТ2>, ... I<КОМПОНЕНТn>'."
 
 #. type: IP
-#: en/live-config.7:173
+#: en/live-config.7:184
 #, no-wrap
 msgid "B<LIVE_DEBCONF_PRESEED>=filesystem|medium|I<URL1>|I<URL2>| ... |I<URLn>"
 msgstr "B<LIVE_DEBCONF_PRESEED>=filesystem|medium|I<URL1>|I<URL2>| ... |I<URLn>"
 
 #. type: Plain text
-#: en/live-config.7:175
+#: en/live-config.7:186
 msgid ""
 "This variable corresponds to the 'B<live-config.debconf-preseed>=filesystem|"
 "medium|I<URL1>|I<URL2>| ... |I<URLn>' parameter."
@@ -1143,13 +1162,13 @@ msgstr ""
 "preseed>=filesystem|medium|I<URL1>|I<URL2>| ... |I<URLn>'."
 
 #. type: IP
-#: en/live-config.7:175
+#: en/live-config.7:186
 #, no-wrap
 msgid "B<LIVE_HOSTNAME>=I<HOSTNAME>"
 msgstr "B<LIVE_HOSTNAME>=I<ИМЯ_ХОСТА>"
 
 #. type: Plain text
-#: en/live-config.7:177
+#: en/live-config.7:188
 msgid ""
 "This variable corresponds to the 'B<live-config.hostname>=I<HOSTNAME>' "
 "parameter."
@@ -1158,13 +1177,13 @@ msgstr ""
 "config.hostname>=I<ИМЯ_ХОСТА>'."
 
 #. type: IP
-#: en/live-config.7:177
+#: en/live-config.7:188
 #, no-wrap
 msgid "B<LIVE_NETWORK_METHOD>=dhcp|static|off"
 msgstr "B<LIVE_NETWORK_METHOD>=dhcp|static|off"
 
 #. type: Plain text
-#: en/live-config.7:179
+#: en/live-config.7:190
 msgid ""
 "Selects wired network policy. DHCP and an unset value are no-ops and do not "
 "remove a previously created MiniOS static profile."
@@ -1173,68 +1192,68 @@ msgstr ""
 "ранее созданный статический профиль MiniOS."
 
 #. type: IP
-#: en/live-config.7:179
+#: en/live-config.7:190
 #, no-wrap
 msgid "B<LIVE_NETWORK_INTERFACE>=I<INTERFACE>"
 msgstr "B<LIVE_NETWORK_INTERFACE>=I<ИНТЕРФЕЙС>"
 
 #. type: Plain text
-#: en/live-config.7:181
+#: en/live-config.7:192
 msgid "Selects the wired interface for static or off policy."
 msgstr "Выбирает проводной интерфейс для политики static или off."
 
 #. type: IP
-#: en/live-config.7:181
+#: en/live-config.7:192
 #, no-wrap
 msgid "B<LIVE_NETWORK_ADDRESS>=I<IPV4>"
 msgstr "B<LIVE_NETWORK_ADDRESS>=I<IPV4>"
 
 #. type: IP
-#: en/live-config.7:183
+#: en/live-config.7:194
 #, no-wrap
 msgid "B<LIVE_NETWORK_PREFIX>=I<PREFIX>"
 msgstr "B<LIVE_NETWORK_PREFIX>=I<PREFIX>"
 
 #. type: Plain text
-#: en/live-config.7:185
+#: en/live-config.7:196
 msgid "Sets the static prefix length; defaults to 24."
 msgstr "Устанавливает длину статического префикса; по умолчанию 24."
 
 #. type: IP
-#: en/live-config.7:185
+#: en/live-config.7:196
 #, no-wrap
 msgid "B<LIVE_NETWORK_GATEWAY>=I<IPV4>"
 msgstr "B<LIVE_NETWORK_GATEWAY>=I<IPV4>"
 
 #. type: Plain text
-#: en/live-config.7:187
+#: en/live-config.7:198
 msgid "Sets the optional static gateway."
 msgstr "Задает необязательный статический шлюз."
 
 #. type: IP
-#: en/live-config.7:187
+#: en/live-config.7:198
 #, no-wrap
 msgid "B<LIVE_NETWORK_DNS>=I<ADDRESS1,ADDRESS2>"
 msgstr "B<LIVE_NETWORK_DNS>=I<ADDRESS1,ADDRESS2>"
 
 #. type: Plain text
-#: en/live-config.7:189
+#: en/live-config.7:200
 msgid "Sets optional comma-separated DNS servers."
 msgstr "Указывает необязательные DNS-серверы через запятую."
 
 #. type: IP
-#: en/live-config.7:189
+#: en/live-config.7:200
 #, no-wrap
 msgid "B<LIVE_NETWORK_BACKEND>=auto|nm|ifupdown"
 msgstr "B<LIVE_NETWORK_BACKEND>=auto|nm|ifupdown"
 
 #. type: Plain text
-#: en/live-config.7:191
+#: en/live-config.7:202
 msgid "Selects the implemented backend."
 msgstr "Выбирает используемый backend."
 
 #. type: Plain text
-#: en/live-config.7:193
+#: en/live-config.7:204
 msgid ""
 "The network component writes policy once under persistent live systems and "
 "records /var/lib/live/config/network. Remove that stamp and edit /etc/live/"
@@ -1252,13 +1271,13 @@ msgstr ""
 "управляемые MiniOS."
 
 #. type: IP
-#: en/live-config.7:193
+#: en/live-config.7:204
 #, no-wrap
 msgid "B<LIVE_USERNAME>=I<USERNAME>"
 msgstr "B<LIVE_USERNAME>=I<ИМЯ_ПОЛЬЗОВАТЕЛЯ>"
 
 #. type: Plain text
-#: en/live-config.7:195
+#: en/live-config.7:206
 msgid ""
 "This variable corresponds to the 'B<live-config.username>=I<USERNAME>' "
 "parameter."
@@ -1267,13 +1286,13 @@ msgstr ""
 "config.username>=I<ИМЯ_ПОЛЬЗОВАТЕЛЯ>'."
 
 #. type: IP
-#: en/live-config.7:195
+#: en/live-config.7:206
 #, no-wrap
 msgid "B<LIVE_USER_DEFAULT_GROUPS>=I<GROUP1>,I<GROUP2> ... I<GROUPn>"
 msgstr "B<LIVE_USER_DEFAULT_GROUPS>=I<ГРУППА1>,I<ГРУППА2> ... I<ГРУППAn>"
 
 #. type: Plain text
-#: en/live-config.7:197
+#: en/live-config.7:208
 msgid ""
 "This variable corresponds to the 'B<live-config.user-default-"
 "groups>=\"I<GROUP1>,I<GROUP2> ... I<GROUPn>\"' parameter."
@@ -1282,13 +1301,13 @@ msgstr ""
 "groups>=\"I<ГРУППА1>,I<ГРУППА2> ... I<ГРУППAn>\"'."
 
 #. type: IP
-#: en/live-config.7:197
+#: en/live-config.7:208
 #, no-wrap
 msgid "B<LIVE_USER_FULLNAME>=\"I<USER FULLNAME>\""
 msgstr "B<LIVE_USER_FULLNAME>=\"I<ПОЛНОЕ ИМЯ ПОЛЬЗОВАТЕЛЯ>\""
 
 #. type: Plain text
-#: en/live-config.7:199
+#: en/live-config.7:210
 msgid ""
 "This variable corresponds to the 'B<live-config.user-fullname>=\"I<USER "
 "FULLNAME>\"' parameter."
@@ -1297,13 +1316,13 @@ msgstr ""
 "fullname>=\"I<ПОЛНОЕ ИМЯ ПОЛЬЗОВАТЕЛЯ>\"'."
 
 #. type: IP
-#: en/live-config.7:199
+#: en/live-config.7:210
 #, no-wrap
 msgid "B<LIVE_ROOT_PASSWORD>=I<PASSWORD>"
 msgstr "B<LIVE_ROOT_PASSWORD>=I<ПАРОЛЬ>"
 
 #. type: Plain text
-#: en/live-config.7:201
+#: en/live-config.7:212
 msgid ""
 "This variable corresponds to the 'B<live-config.root-password>=I<PASSWORD>' "
 "parameter. It specifies the root password in plain text."
@@ -1312,13 +1331,13 @@ msgstr ""
 "password>=I<ПАРОЛЬ>'. Она указывает пароль root в виде открытого текста."
 
 #. type: IP
-#: en/live-config.7:201
+#: en/live-config.7:212
 #, no-wrap
 msgid "B<LIVE_ROOT_PASSWORD_CRYPTED>=I<PASSWORD>"
 msgstr "B<LIVE_ROOT_PASSWORD_CRYPTED>=I<ПАРОЛЬ>"
 
 #. type: Plain text
-#: en/live-config.7:203
+#: en/live-config.7:214
 msgid ""
 "This variable corresponds to the 'B<live-config.root-password-"
 "crypted>=I<PASSWORD>' parameter. It specifies the root password in crypted "
@@ -1328,13 +1347,13 @@ msgstr ""
 "crypted>=I<ПАРОЛЬ>'. Она указывает пароль root в зашифрованном виде."
 
 #. type: IP
-#: en/live-config.7:203
+#: en/live-config.7:214
 #, no-wrap
 msgid "B<LIVE_USER_PASSWORD>=I<PASSWORD>"
 msgstr "B<LIVE_USER_PASSWORD>=I<ПАРОЛЬ>"
 
 #. type: Plain text
-#: en/live-config.7:205
+#: en/live-config.7:216
 msgid ""
 "This variable corresponds to the 'B<live-config.user-password>=I<PASSWORD>' "
 "parameter. It specifies the user password in plain text."
@@ -1344,13 +1363,13 @@ msgstr ""
 "текста."
 
 #. type: IP
-#: en/live-config.7:205
+#: en/live-config.7:216
 #, no-wrap
 msgid "B<LIVE_USER_PASSWORD_CRYPTED>=I<PASSWORD>"
 msgstr "B<LIVE_USER_PASSWORD_CRYPTED>=I<ПАРОЛЬ>"
 
 #. type: Plain text
-#: en/live-config.7:207
+#: en/live-config.7:218
 msgid ""
 "This variable corresponds to the 'B<live-config.user-password-"
 "crypted>=I<PASSWORD>' parameter. It specifies the user password in crypted "
@@ -1360,13 +1379,13 @@ msgstr ""
 "crypted>=I<ПАРОЛЬ>'. Она указывает пароль пользователя в зашифрованном виде."
 
 #. type: IP
-#: en/live-config.7:207
+#: en/live-config.7:218
 #, no-wrap
 msgid "B<LIVE_CONFIG_NOROOT>=true|false"
 msgstr "B<LIVE_CONFIG_NOROOT>=true|false"
 
 #. type: Plain text
-#: en/live-config.7:209
+#: en/live-config.7:220
 msgid ""
 "This variable corresponds to the 'B<live-config.noroot>' parameter and "
 "disables root, sudo, and PolicyKit privilege setup when set to true."
@@ -1375,13 +1394,13 @@ msgstr ""
 "настройку root, sudo и PolicyKit при значении true."
 
 #. type: IP
-#: en/live-config.7:209
+#: en/live-config.7:220
 #, no-wrap
 msgid "B<LIVE_SUDO_MODE>=B<passwordless>|password|disabled"
 msgstr "B<LIVE_SUDO_MODE>=B<passwordless>|password|disabled"
 
 #. type: Plain text
-#: en/live-config.7:211
+#: en/live-config.7:222
 msgid ""
 "This variable corresponds to the 'B<live-config.sudo-mode>=...' parameter. "
 "If unset, MiniOS keeps the historical passwordless sudo behavior. Use "
@@ -1395,13 +1414,13 @@ msgstr ""
 "группе sudo при создании пользователя."
 
 #. type: IP
-#: en/live-config.7:211
+#: en/live-config.7:222
 #, no-wrap
 msgid "B<LIVE_POLKIT_MODE>=B<passwordless>|password|disabled"
 msgstr "B<LIVE_POLKIT_MODE>=B<passwordless>|password|disabled"
 
 #. type: Plain text
-#: en/live-config.7:213
+#: en/live-config.7:224
 msgid ""
 "This variable corresponds to the 'B<live-config.polkit-mode>=...' parameter. "
 "If unset, MiniOS keeps the historical passwordless PolicyKit rule. Use "
@@ -1414,13 +1433,13 @@ msgstr ""
 "возврата к стандартной аутентификации PolicyKit дистрибутива."
 
 #. type: IP
-#: en/live-config.7:213
+#: en/live-config.7:224
 #, no-wrap
 msgid "B<LIVE_SSH_PERMIT_ROOT_LOGIN>=B<true>|false"
 msgstr "B<LIVE_SSH_PERMIT_ROOT_LOGIN>=B<true>|false"
 
 #. type: Plain text
-#: en/live-config.7:215
+#: en/live-config.7:226
 msgid ""
 "This variable corresponds to the 'B<live-config.ssh-permit-root-login>=...' "
 "parameter."
@@ -1429,13 +1448,13 @@ msgstr ""
 "login>=...'."
 
 #. type: IP
-#: en/live-config.7:215
+#: en/live-config.7:226
 #, no-wrap
 msgid "B<LIVE_SSH_PASSWORD_AUTHENTICATION>=B<true>|false"
 msgstr "B<LIVE_SSH_PASSWORD_AUTHENTICATION>=B<true>|false"
 
 #. type: Plain text
-#: en/live-config.7:217
+#: en/live-config.7:228
 msgid ""
 "This variable corresponds to the 'B<live-config.ssh-password-"
 "authentication>=...' parameter."
@@ -1444,37 +1463,37 @@ msgstr ""
 "authentication>=...'."
 
 #. type: IP
-#: en/live-config.7:217
+#: en/live-config.7:228
 #, no-wrap
 msgid "B<LIVE_XRDP_MODE>=B<relaxed>|hardened|disabled"
 msgstr "B<LIVE_XRDP_MODE>=B<relaxed>|hardened|disabled"
 
 #. type: Plain text
-#: en/live-config.7:219
+#: en/live-config.7:230
 msgid ""
 "This variable corresponds to the 'B<live-config.xrdp-mode>=...' parameter."
 msgstr "Эта переменная соответствует параметру 'B<live-config.xrdp-mode>=...'."
 
 #. type: IP
-#: en/live-config.7:219
+#: en/live-config.7:230
 #, no-wrap
 msgid "B<LIVE_X11_MODE>=B<relaxed>|hardened"
 msgstr "B<LIVE_X11_MODE>=B<relaxed>|hardened"
 
 #. type: Plain text
-#: en/live-config.7:221
+#: en/live-config.7:232
 msgid ""
 "This variable corresponds to the 'B<live-config.x11-mode>=...' parameter."
 msgstr "Эта переменная соответствует параметру 'B<live-config.x11-mode>=...'."
 
 #. type: IP
-#: en/live-config.7:221
+#: en/live-config.7:232
 #, no-wrap
 msgid "B<LIVE_ISSUE_PASSWORD_HINTS>=B<true>|false"
 msgstr "B<LIVE_ISSUE_PASSWORD_HINTS>=B<true>|false"
 
 #. type: Plain text
-#: en/live-config.7:223
+#: en/live-config.7:234
 msgid ""
 "This variable corresponds to the 'B<live-config.issue-password-hints>=...' "
 "parameter."
@@ -1483,13 +1502,13 @@ msgstr ""
 "hints>=...'."
 
 #. type: IP
-#: en/live-config.7:223
+#: en/live-config.7:234
 #, no-wrap
 msgid "B<LIVE_LOCKSCREEN_MODE>=B<relaxed>|hardened"
 msgstr "B<LIVE_LOCKSCREEN_MODE>=B<relaxed>|hardened"
 
 #. type: Plain text
-#: en/live-config.7:225
+#: en/live-config.7:236
 msgid ""
 "This variable corresponds to the 'B<live-config.lockscreen-mode>=...' "
 "parameter."
@@ -1497,13 +1516,13 @@ msgstr ""
 "Эта переменная соответствует параметру 'B<live-config.lockscreen-mode>=...'."
 
 #. type: IP
-#: en/live-config.7:225
+#: en/live-config.7:236
 #, no-wrap
 msgid "B<LIVE_LOCALES>=I<LOCALE1>,I<LOCALE2> ... I<LOCALEn>"
 msgstr "B<LIVE_LOCALES>=I<ЛОКАЛЬ1>,I<ЛОКАЛЬ2> ... I<ЛОКАЛЬn>"
 
 #. type: Plain text
-#: en/live-config.7:227
+#: en/live-config.7:238
 msgid ""
 "This variable corresponds to the 'B<live-"
 "config.locales>=I<LOCALE1>,I<LOCALE2> ... I<LOCALEn>' parameter."
@@ -1512,13 +1531,13 @@ msgstr ""
 "config.locales>=I<ЛОКАЛЬ1>,I<ЛОКАЛЬ2> ... I<ЛОКАЛЬn>'."
 
 #. type: IP
-#: en/live-config.7:227
+#: en/live-config.7:238
 #, no-wrap
 msgid "B<LIVE_TIMEZONE>=I<TIMEZONE>"
 msgstr "B<LIVE_TIMEZONE>=I<ЧАСОВОЙ_ПОЯС>"
 
 #. type: Plain text
-#: en/live-config.7:229
+#: en/live-config.7:240
 msgid ""
 "This variable corresponds to the 'B<live-config.timezone>=I<TIMEZONE>' "
 "parameter."
@@ -1527,13 +1546,13 @@ msgstr ""
 "config.timezone>=I<ЧАСОВОЙ_ПОЯС>'."
 
 #. type: IP
-#: en/live-config.7:229
+#: en/live-config.7:240
 #, no-wrap
 msgid "B<LIVE_KEYBOARD_MODEL>=I<KEYBOARD_MODEL>"
 msgstr "B<LIVE_KEYBOARD_MODEL>=I<МОДЕЛЬ_КЛАВИАТУРЫ>"
 
 #. type: Plain text
-#: en/live-config.7:231
+#: en/live-config.7:242
 msgid ""
 "This variable corresponds to the 'B<live-config.keyboard-"
 "model>=I<KEYBOARD_MODEL>' parameter."
@@ -1542,13 +1561,13 @@ msgstr ""
 "model>=I<МОДЕЛЬ_КЛАВИАТУРЫ>'."
 
 #. type: IP
-#: en/live-config.7:231
+#: en/live-config.7:242
 #, no-wrap
 msgid "B<LIVE_KEYBOARD_LAYOUTS>=I<KEYBOARD_LAYOUT1>,I<KEYBOARD_LAYOUT2> ... I<KEYBOARD_LAYOUTn>"
 msgstr "B<LIVE_KEYBOARD_LAYOUTS>=I<РАСКЛАДКА_КЛАВИАТУРЫ1>,I<РАСКЛАДКА_КЛАВИАТУРЫ2> ... I<РАСКЛАДКА_КЛАВИАТУРЫn>"
 
 #. type: Plain text
-#: en/live-config.7:233
+#: en/live-config.7:244
 msgid ""
 "This variable corresponds to the 'B<live-config.keyboard-"
 "layouts>=I<KEYBOARD_LAYOUT1>,I<KEYBOARD_LAYOUT2> ... I<KEYBOARD_LAYOUTn>' "
@@ -1559,13 +1578,13 @@ msgstr ""
 "I<РАСКЛАДКА_КЛАВИАТУРЫn>'."
 
 #. type: IP
-#: en/live-config.7:233
+#: en/live-config.7:244
 #, no-wrap
 msgid "B<LIVE_KEYBOARD_VARIANTS>=I<KEYBOARD_VARIANT1>,I<KEYBOARD_VARIANT2> ... I<KEYBOARD_VARIANTn>"
 msgstr "B<LIVE_KEYBOARD_VARIANTS>=I<ВАРИАНТ_КЛАВИАТУРЫ1>,I<ВАРИАНТ_КЛАВИАТУРЫ2> ... I<ВАРИАНТ_КЛАВИАТУРЫn>"
 
 #. type: Plain text
-#: en/live-config.7:235
+#: en/live-config.7:246
 msgid ""
 "This variable corresponds to the 'B<live-config.keyboard-"
 "variants>=I<KEYBOARD_VARIANT1>,I<KEYBOARD_VARIANT2> ... "
@@ -1576,13 +1595,13 @@ msgstr ""
 "I<ВАРИАНТ_КЛАВИАТУРЫn>'."
 
 #. type: IP
-#: en/live-config.7:235
+#: en/live-config.7:246
 #, no-wrap
 msgid "B<LIVE_KEYBOARD_OPTIONS>=I<KEYBOARD_OPTIONS>"
 msgstr "B<LIVE_KEYBOARD_OPTIONS>=I<ПАРАМЕТРЫ_КЛАВИАТУРЫ>"
 
 #. type: Plain text
-#: en/live-config.7:237
+#: en/live-config.7:248
 msgid ""
 "This variable corresponds to the 'B<live-config.keyboard-"
 "options>=I<KEYBOARD_OPTIONS>' parameter."
@@ -1591,13 +1610,13 @@ msgstr ""
 "options>=I<ПАРАМЕТРЫ_КЛАВИАТУРЫ>'."
 
 #. type: IP
-#: en/live-config.7:237
+#: en/live-config.7:248
 #, no-wrap
 msgid "B<LIVE_SYSV_RC>=I<SERVICE1>,I<SERVICE2> ... I<SERVICEn>"
 msgstr "B<LIVE_SYSV_RC>=I<СЛУЖБА1>,I<СЛУЖБА2> ... I<СЛУЖБАn>"
 
 #. type: Plain text
-#: en/live-config.7:239
+#: en/live-config.7:250
 msgid ""
 "This variable corresponds to the 'B<live-config.sysv-"
 "rc>=I<SERVICE1>,I<SERVICE2> ... I<SERVICEn>' parameter."
@@ -1606,25 +1625,25 @@ msgstr ""
 "rc>=I<СЛУЖБА1>,I<СЛУЖБА2> ... I<СЛУЖБАn>'."
 
 #. type: IP
-#: en/live-config.7:239
+#: en/live-config.7:250
 #, no-wrap
 msgid "B<LIVE_UTC>=B<yes>|no"
 msgstr "B<LIVE_UTC>=B<yes>|no"
 
 #. type: Plain text
-#: en/live-config.7:241
+#: en/live-config.7:252
 msgid ""
 "This variable corresponds to the 'B<live-config.utc>=B<yes>|no' parameter."
 msgstr "Эта переменная соответствует параметру 'B<live-config.utc>=B<yes>|no'."
 
 #. type: IP
-#: en/live-config.7:241
+#: en/live-config.7:252
 #, no-wrap
 msgid "B<LIVE_X_SESSION_MANAGER>=I<X_SESSION_MANAGER>"
 msgstr "B<LIVE_X_SESSION_MANAGER>=I<X_SESSION_MANAGER>"
 
 #. type: Plain text
-#: en/live-config.7:243
+#: en/live-config.7:254
 msgid ""
 "This variable corresponds to the 'B<live-config.xorg-xsession-"
 "manager>=I<X_SESSION_MANAGER>' parameter."
@@ -1633,13 +1652,13 @@ msgstr ""
 "manager>=I<X_SESSION_MANAGER>'."
 
 #. type: IP
-#: en/live-config.7:243
+#: en/live-config.7:254
 #, no-wrap
 msgid "B<LIVE_XORG_DRIVER>=I<XORG_DRIVER>"
 msgstr "B<LIVE_XORG_DRIVER>=I<XORG_DRIVER>"
 
 #. type: Plain text
-#: en/live-config.7:245
+#: en/live-config.7:256
 msgid ""
 "This variable corresponds to the 'B<live-config.xorg-driver>=I<XORG_DRIVER>' "
 "parameter."
@@ -1648,13 +1667,13 @@ msgstr ""
 "driver>=I<XORG_DRIVER>'."
 
 #. type: IP
-#: en/live-config.7:245
+#: en/live-config.7:256
 #, no-wrap
 msgid "B<LIVE_XORG_RESOLUTION>=I<XORG_RESOLUTION>"
 msgstr "B<LIVE_XORG_RESOLUTION>=I<XORG_RESOLUTION>"
 
 #. type: Plain text
-#: en/live-config.7:247
+#: en/live-config.7:258
 msgid ""
 "This variable corresponds to the 'B<live-config.xorg-"
 "resolution>=I<XORG_RESOLUTION>' parameter."
@@ -1663,13 +1682,13 @@ msgstr ""
 "resolution>=I<XORG_RESOLUTION>'."
 
 #. type: IP
-#: en/live-config.7:247
+#: en/live-config.7:258
 #, no-wrap
 msgid "B<LIVE_WLAN_DRIVER>=I<WLAN_DRIVER>"
 msgstr "B<LIVE_WLAN_DRIVER>=I<WLAN_DRIVER>"
 
 #. type: Plain text
-#: en/live-config.7:249
+#: en/live-config.7:260
 msgid ""
 "This variable corresponds to the 'B<live-config.wlan-driver>=I<WLAN_DRIVER>' "
 "parameter."
@@ -1678,13 +1697,13 @@ msgstr ""
 "driver>=I<WLAN_DRIVER>'."
 
 #. type: IP
-#: en/live-config.7:249
+#: en/live-config.7:260
 #, no-wrap
 msgid "B<LIVE_HOOKS>=filesystem|medium|I<URL1>|I<URL2>| ... |I<URLn>"
 msgstr "B<LIVE_HOOKS>=filesystem|medium|I<URL1>|I<URL2>| ... |I<URLn>"
 
 #. type: Plain text
-#: en/live-config.7:251
+#: en/live-config.7:262
 msgid ""
 "This variable corresponds to the 'B<live-config.hooks>=filesystem|medium|"
 "I<URL1>|I<URL2>| ... |I<URLn>' parameter."
@@ -1693,13 +1712,13 @@ msgstr ""
 "medium|I<URL1>|I<URL2>| ... |I<URLn>'."
 
 #. type: IP
-#: en/live-config.7:251
+#: en/live-config.7:262
 #, no-wrap
 msgid "B<LIVE_LINK_USER_DIRS>=true|false"
 msgstr "B<LIVE_LINK_USER_DIRS>=true|false"
 
 #. type: Plain text
-#: en/live-config.7:253
+#: en/live-config.7:264
 msgid ""
 "Enables or disables creation of symbolic links for user directories. The "
 "corresponding boot parameter is the bare 'B<live-config.link-user-dirs>' "
@@ -1710,13 +1729,13 @@ msgstr ""
 "dirs>'."
 
 #. type: IP
-#: en/live-config.7:253
+#: en/live-config.7:264
 #, no-wrap
 msgid "B<LIVE_BIND_USER_DIRS>=true|false"
 msgstr "B<LIVE_BIND_USER_DIRS>=true|false"
 
 #. type: Plain text
-#: en/live-config.7:255
+#: en/live-config.7:266
 msgid ""
 "Enables or disables bind-mounting for user directories. The corresponding "
 "boot parameter is the bare 'B<live-config.bind-user-dirs>' flag."
@@ -1725,13 +1744,13 @@ msgstr ""
 "Соответствующий параметр загрузки — флаг 'B<live-config.bind-user-dirs>'."
 
 #. type: IP
-#: en/live-config.7:255
+#: en/live-config.7:266
 #, no-wrap
 msgid "B<LIVE_USER_DIRS_PATH>=I<PATH>"
 msgstr "B<LIVE_USER_DIRS_PATH>=I<ПУТЬ>"
 
 #. type: Plain text
-#: en/live-config.7:257
+#: en/live-config.7:268
 msgid ""
 "This variable corresponds to the 'B<live-config.user-dirs-path>=I<PATH>' "
 "parameter. It specifies the path for user directories on the media."
@@ -1741,7 +1760,7 @@ msgstr ""
 "носителе."
 
 #. type: Plain text
-#: en/live-config.7:271
+#: en/live-config.7:282
 msgid ""
 "User-media link and bind modes are mutually exclusive. The default path is /"
 "minios/userdata relative to the existing /run/initramfs/memory/data mount.  "
@@ -1775,44 +1794,39 @@ msgstr ""
 "записываются в /var/lib/live/config."
 
 #. type: IP
-#: en/live-config.7:271
+#: en/live-config.7:282
 #, no-wrap
 msgid "B<LIVE_MODULE_MODE>=simple|merged"
 msgstr "B<LIVE_MODULE_MODE>=simple|merged"
 
 #. type: Plain text
-#: en/live-config.7:273
+#: en/live-config.7:285
 msgid ""
-"This variable holds the state specified by the 'live-config.module-mode' (or "
-"'module-mode') parameter. When it is set to \"merged\", the live system "
-"applies updates (via minios-update-users, minios-update-cache, and minios-"
-"update-dpkg) to merge custom configurations with the base environment."
+"Sets the module mode described under B<live-config.module-mode> (or B<module-"
+"mode>). The boot parameter overrides this variable."
 msgstr ""
-"Эта переменная содержит состояние, заданное параметром 'live-config.module-"
-"mode' (или 'module-mode'). Когда она установлена в значение \"merged\", "
-"живая система применяет обновления (с помощью minios-update-users, minios-"
-"update-cache и minios-update-dpkg) для объединения пользовательских "
-"конфигураций с базовой средой."
+"Задаёт режим модулей, описанный в разделе B<live-config.module-mode> (или "
+"B<module-mode>). Параметр загрузки имеет приоритет над этой переменной."
 
 #. type: IP
-#: en/live-config.7:273
+#: en/live-config.7:285
 #, no-wrap
 msgid "B<LIVE_CONFIG_DEBUG>=true|false"
 msgstr "B<LIVE_CONFIG_DEBUG>=true|false"
 
 #. type: Plain text
-#: en/live-config.7:275
+#: en/live-config.7:287
 msgid "This variable corresponds to the 'B<live-config.debug>' parameter."
 msgstr "Эта переменная соответствует параметру 'B<live-config.debug>'."
 
 #. type: IP
-#: en/live-config.7:275
+#: en/live-config.7:287
 #, no-wrap
 msgid "B<LIVE_LOG_STORAGE>=persistent|volatile"
 msgstr "B<LIVE_LOG_STORAGE>=persistent|volatile"
 
 #. type: Plain text
-#: en/live-config.7:277
+#: en/live-config.7:289
 msgid ""
 "Set with B<log-storage> or B<live-config.log-storage>. On a healthy durable "
 "perch boot, volatile stores the systemd journal and ordinary /var/log files "
@@ -1825,13 +1839,13 @@ msgstr ""
 "live-config в режиме MiniOS остаётся в постоянном хранилище."
 
 #. type: IP
-#: en/live-config.7:277
+#: en/live-config.7:289
 #, no-wrap
 msgid "B<LIVE_APT_CACHE>=persistent|volatile"
 msgstr "B<LIVE_APT_CACHE>=persistent|volatile"
 
 #. type: Plain text
-#: en/live-config.7:279
+#: en/live-config.7:291
 msgid ""
 "Set with B<apt-cache> or B<live-config.apt-cache>. Volatile puts downloaded "
 "APT archives in a bounded RAM filesystem when at least 1 GiB of memory is "
@@ -1845,13 +1859,13 @@ msgstr ""
 "репозиториев не перемещаются."
 
 #. type: IP
-#: en/live-config.7:279
+#: en/live-config.7:291
 #, no-wrap
 msgid "B<LIVE_BROWSER_CACHE>=persistent|volatile"
 msgstr "B<LIVE_BROWSER_CACHE>=persistent|volatile"
 
 #. type: Plain text
-#: en/live-config.7:281
+#: en/live-config.7:293
 msgid ""
 "Set with B<browser-cache> or B<live-config.browser-cache>. Volatile "
 "redirects known native-browser cache paths to bounded RAM after live user "
@@ -1867,7 +1881,7 @@ msgstr ""
 "изолированные установки браузеров не обрабатываются автоматически."
 
 #. type: Plain text
-#: en/live-config.7:283
+#: en/live-config.7:295
 msgid ""
 "These policies are parsed and authorized by minios-boot before live-config "
 "starts. A failed or non-durable persistence activation leaves the original "
@@ -1882,13 +1896,13 @@ msgstr ""
 "run/initramfs/etc/minios-initramfs-storage."
 
 #. type: SH
-#: en/live-config.7:284
+#: en/live-config.7:296
 #, no-wrap
 msgid "CUSTOMIZATION"
 msgstr "НАСТРОЙКА"
 
 #. type: Plain text
-#: en/live-config.7:286
+#: en/live-config.7:298
 msgid ""
 "B<live-config> can be easily customized for downstream projects or local "
 "usage."
@@ -1897,13 +1911,13 @@ msgstr ""
 "локального использования."
 
 #. type: SS
-#: en/live-config.7:287
+#: en/live-config.7:299
 #, no-wrap
 msgid "Adding new config components"
 msgstr "Добавление новых компонентов конфигурации"
 
 #. type: Plain text
-#: en/live-config.7:289
+#: en/live-config.7:301
 msgid ""
 "Downstream projects can put their components into /usr/lib/live/config and "
 "do not need to do anything else, the components will be called automatically "
@@ -1914,7 +1928,7 @@ msgstr ""
 "загрузки."
 
 #. type: Plain text
-#: en/live-config.7:291
+#: en/live-config.7:303
 msgid ""
 "The components are best put into an own debian package. A sample package "
 "containing an example component can be found in /usr/share/doc/live-config/"
@@ -1925,13 +1939,13 @@ msgstr ""
 "examples."
 
 #. type: SS
-#: en/live-config.7:292
+#: en/live-config.7:304
 #, no-wrap
 msgid "Removing existing config components"
 msgstr "Удаление существующих компонентов конфигурации"
 
 #. type: Plain text
-#: en/live-config.7:294
+#: en/live-config.7:306
 msgid ""
 "It is not really possible to remove components itself in a sane way yet "
 "without requiring either to ship a locally modified B<live-config> package "
@@ -1949,7 +1963,7 @@ msgstr ""
 "см. выше."
 
 #. type: Plain text
-#: en/live-config.7:296
+#: en/live-config.7:308
 msgid ""
 "The configuration files for the live system itself are best put into an own "
 "debian package. A sample package containing an example configuration can be "
@@ -1960,13 +1974,13 @@ msgstr ""
 "usr/share/doc/live-config/examples."
 
 #. type: SH
-#: en/live-config.7:297
+#: en/live-config.7:309
 #, no-wrap
 msgid "COMPONENTS"
 msgstr "КОМПОНЕНТЫ"
 
 #. type: Plain text
-#: en/live-config.7:299
+#: en/live-config.7:311
 msgid ""
 "B<live-config> currently features the following components in /usr/lib/live/"
 "config."
@@ -1975,13 +1989,13 @@ msgstr ""
 "live/config."
 
 #. type: IP
-#: en/live-config.7:300
+#: en/live-config.7:312
 #, no-wrap
 msgid "B<nss-systemd>"
 msgstr "B<nss-systemd>"
 
 #. type: Plain text
-#: en/live-config.7:302
+#: en/live-config.7:314
 msgid ""
 "removes or restores the systemd NSS module in /etc/nsswitch.conf to work "
 "around a known systemd issue."
@@ -1990,13 +2004,13 @@ msgstr ""
 "обхода известной проблемы systemd."
 
 #. type: IP
-#: en/live-config.7:302
+#: en/live-config.7:314
 #, no-wrap
 msgid "B<debconf>"
 msgstr "B<debconf>"
 
 #. type: Plain text
-#: en/live-config.7:304
+#: en/live-config.7:316
 msgid ""
 "allows one to apply arbitrary preseed files placed on the live media or an "
 "http/ftp server."
@@ -2005,24 +2019,24 @@ msgstr ""
 "носителе или на http/ftp сервере."
 
 #. type: IP
-#: en/live-config.7:304
+#: en/live-config.7:316
 #, no-wrap
 msgid "B<hostname>"
 msgstr "B<hostname>"
 
 #. type: Plain text
-#: en/live-config.7:306
+#: en/live-config.7:318
 msgid "configures /etc/hostname and /etc/hosts."
 msgstr "настраивает /etc/hostname и /etc/hosts."
 
 #. type: IP
-#: en/live-config.7:306
+#: en/live-config.7:318
 #, no-wrap
 msgid "B<issue-setup>"
 msgstr "B<issue-setup>"
 
 #. type: Plain text
-#: en/live-config.7:308
+#: en/live-config.7:320
 msgid ""
 "sets up the /etc/issue file with a welcome banner and distribution "
 "information."
@@ -2031,35 +2045,35 @@ msgstr ""
 "дистрибутиве."
 
 #. type: IP
-#: en/live-config.7:308
+#: en/live-config.7:320
 #, no-wrap
 msgid "B<live-debconfig_passwd>"
 msgstr "B<live-debconfig_passwd>"
 
 #. type: Plain text
-#: en/live-config.7:310
+#: en/live-config.7:322
 msgid "configures user and root passwords via live-debconfig."
 msgstr "настраивает пароли пользователя и root через live-debconfig."
 
 #. type: IP
-#: en/live-config.7:310
+#: en/live-config.7:322
 #, no-wrap
 msgid "B<user-setup>"
 msgstr "B<user-setup>"
 
 #. type: Plain text
-#: en/live-config.7:312
+#: en/live-config.7:324
 msgid "adds a live user account."
 msgstr "добавляет Live-пользователя."
 
 #. type: IP
-#: en/live-config.7:312
+#: en/live-config.7:324
 #, no-wrap
 msgid "B<user-groups>"
 msgstr "B<user-groups>"
 
 #. type: Plain text
-#: en/live-config.7:314
+#: en/live-config.7:326
 msgid ""
 "adds the live user to supplementary groups declared by installed modules. "
 "Existing groups listed in /usr/share/live/config/user-default-groups.d/"
@@ -2071,13 +2085,13 @@ msgstr ""
 "пользователя и при последующих запусках live-config."
 
 #. type: IP
-#: en/live-config.7:314
+#: en/live-config.7:326
 #, no-wrap
 msgid "B<root-setup>"
 msgstr "B<root-setup>"
 
 #. type: Plain text
-#: en/live-config.7:316
+#: en/live-config.7:328
 msgid ""
 "sets or updates the root password and configures the root user environment."
 msgstr ""
@@ -2085,24 +2099,24 @@ msgstr ""
 "root."
 
 #. type: IP
-#: en/live-config.7:316
+#: en/live-config.7:328
 #, no-wrap
 msgid "B<sudo>"
 msgstr "B<sudo>"
 
 #. type: Plain text
-#: en/live-config.7:318
+#: en/live-config.7:330
 msgid "grants sudo privileges to the live user."
 msgstr "предоставляет sudo-привилегии Live-пользователю."
 
 #. type: IP
-#: en/live-config.7:318
+#: en/live-config.7:330
 #, no-wrap
 msgid "B<user-ssh-keys>"
 msgstr "B<user-ssh-keys>"
 
 #. type: Plain text
-#: en/live-config.7:320
+#: en/live-config.7:332
 msgid ""
 "synchronizes user-specific I<authorized_keys.E<lt>usernameE<gt>> files "
 "between the live medium and individual user home directories. Supports "
@@ -2115,13 +2129,13 @@ msgstr ""
 "I<authorized_keys.root>, I<authorized_keys.live>, I<authorized_keys.admin>)."
 
 #. type: IP
-#: en/live-config.7:320
+#: en/live-config.7:332
 #, no-wrap
 msgid "B<user-media>"
 msgstr "B<user-media>"
 
 #. type: Plain text
-#: en/live-config.7:323
+#: en/live-config.7:335
 msgid ""
 "links or bind-mounts validated user directories on the existing writable "
 "MiniOS data medium, with safe migration and copy-back when disabled."
@@ -2131,35 +2145,35 @@ msgstr ""
 "миграцией и возвратом данных при отключении."
 
 #. type: IP
-#: en/live-config.7:323
+#: en/live-config.7:335
 #, no-wrap
 msgid "B<locales>"
 msgstr "B<locales>"
 
 #. type: Plain text
-#: en/live-config.7:325
+#: en/live-config.7:337
 msgid "configures locales."
 msgstr "настраивает локали."
 
 #. type: IP
-#: en/live-config.7:325
+#: en/live-config.7:337
 #, no-wrap
 msgid "B<tzdata>"
 msgstr "B<tzdata>"
 
 #. type: Plain text
-#: en/live-config.7:327
+#: en/live-config.7:339
 msgid "configures /etc/timezone."
 msgstr "настраивает /etc/timezone."
 
 #. type: IP
-#: en/live-config.7:327
+#: en/live-config.7:339
 #, no-wrap
 msgid "B<xorg-service>"
 msgstr "B<xorg-service>"
 
 #. type: Plain text
-#: en/live-config.7:329
+#: en/live-config.7:341
 msgid ""
 "configures username in xorg.service and applies X11 posture when supported."
 msgstr ""
@@ -2167,112 +2181,112 @@ msgstr ""
 "поддерживается."
 
 #. type: IP
-#: en/live-config.7:329
+#: en/live-config.7:341
 #, no-wrap
 msgid "B<gdm3>"
 msgstr "B<gdm3>"
 
 #. type: Plain text
-#: en/live-config.7:331
+#: en/live-config.7:343
 msgid "configures autologin in gdm3."
 msgstr "настраивает автологин в gdm3."
 
 #. type: IP
-#: en/live-config.7:331
+#: en/live-config.7:343
 #, no-wrap
 msgid "B<sddm>"
 msgstr "B<sddm>"
 
 #. type: Plain text
-#: en/live-config.7:333
+#: en/live-config.7:345
 msgid "configures autologin in sddm."
 msgstr "настраивает автологин в sddm."
 
 #. type: IP
-#: en/live-config.7:333
+#: en/live-config.7:345
 #, no-wrap
 msgid "B<kdm>"
 msgstr "B<kdm>"
 
 #. type: Plain text
-#: en/live-config.7:335
+#: en/live-config.7:347
 msgid "configures autologin in kdm."
 msgstr "настраивает автологин в kdm."
 
 #. type: IP
-#: en/live-config.7:335
+#: en/live-config.7:347
 #, no-wrap
 msgid "B<lightdm>"
 msgstr "B<lightdm>"
 
 #. type: Plain text
-#: en/live-config.7:337
+#: en/live-config.7:349
 msgid "configures autologin in lightdm."
 msgstr "настраивает автологин в lightdm."
 
 #. type: IP
-#: en/live-config.7:337
+#: en/live-config.7:349
 #, no-wrap
 msgid "B<lxdm>"
 msgstr "B<lxdm>"
 
 #. type: Plain text
-#: en/live-config.7:339
+#: en/live-config.7:351
 msgid "configures autologin in lxdm."
 msgstr "настраивает автологин в lxdm."
 
 #. type: IP
-#: en/live-config.7:339
+#: en/live-config.7:351
 #, no-wrap
 msgid "B<nodm>"
 msgstr "B<nodm>"
 
 #. type: Plain text
-#: en/live-config.7:341
+#: en/live-config.7:353
 msgid "configures autologin in nodm."
 msgstr "настраивает автологин в nodm."
 
 #. type: IP
-#: en/live-config.7:341
+#: en/live-config.7:353
 #, no-wrap
 msgid "B<slim>"
 msgstr "B<slim>"
 
 #. type: Plain text
-#: en/live-config.7:343
+#: en/live-config.7:355
 msgid "configures autologin in slim."
 msgstr "настраивает автологин в slim."
 
 #. type: IP
-#: en/live-config.7:343
+#: en/live-config.7:355
 #, no-wrap
 msgid "B<xinit>"
 msgstr "B<xinit>"
 
 #. type: Plain text
-#: en/live-config.7:345
+#: en/live-config.7:357
 msgid "configures autologin with xinit."
 msgstr "настраивает автологин с xinit."
 
 #. type: IP
-#: en/live-config.7:345
+#: en/live-config.7:357
 #, no-wrap
 msgid "B<keyboard-configuration>"
 msgstr "B<keyboard-configuration>"
 
 #. type: Plain text
-#: en/live-config.7:347
+#: en/live-config.7:359
 msgid "configures the keyboard."
 msgstr "настраивает клавиатуру."
 
 #. type: IP
-#: en/live-config.7:347
+#: en/live-config.7:359
 #, no-wrap
 msgid "B<sysvinit>"
 msgstr "B<sysvinit>"
 
 #. type: Plain text
-#: en/live-config.7:350
+#: en/live-config.7:362
 msgid ""
 "configures console autologin through /etc/inittab when sysvinit is "
 "installed.  The noautologin and nottyautologin shortcuts suppress that setup."
@@ -2282,113 +2296,113 @@ msgstr ""
 "настройку."
 
 #. type: IP
-#: en/live-config.7:350
+#: en/live-config.7:362
 #, no-wrap
 msgid "B<sysv-rc>"
 msgstr "B<sysv-rc>"
 
 #. type: Plain text
-#: en/live-config.7:352
+#: en/live-config.7:364
 msgid "configures sysv-rc by disabling listed services."
 msgstr "настраивает sysv-rc, отключая перечисленные службы."
 
 #. type: IP
-#: en/live-config.7:352
+#: en/live-config.7:364
 #, no-wrap
 msgid "B<apport>"
 msgstr "B<apport>"
 
 #. type: Plain text
-#: en/live-config.7:354
+#: en/live-config.7:366
 msgid "disables apport."
 msgstr "отключает apport."
 
 #. type: IP
-#: en/live-config.7:354
+#: en/live-config.7:366
 #, no-wrap
 msgid "B<gnome-panel-data>"
 msgstr "B<gnome-panel-data>"
 
 #. type: Plain text
-#: en/live-config.7:356
+#: en/live-config.7:368
 msgid "disables lock button for the screen."
 msgstr "отключает кнопку блокировки экрана."
 
 #. type: IP
-#: en/live-config.7:356
+#: en/live-config.7:368
 #, no-wrap
 msgid "B<gnome-power-manager>"
 msgstr "B<gnome-power-manager>"
 
 #. type: Plain text
-#: en/live-config.7:358
+#: en/live-config.7:370
 msgid "disables hibernation."
 msgstr "отключает гибернацию."
 
 #. type: IP
-#: en/live-config.7:358
+#: en/live-config.7:370
 #, no-wrap
 msgid "B<gnome-screensaver>"
 msgstr "B<gnome-screensaver>"
 
 #. type: Plain text
-#: en/live-config.7:360
+#: en/live-config.7:372
 msgid "controls GNOME screen locking according to LIVE_LOCKSCREEN_MODE."
 msgstr ""
 "управляет блокировкой экрана GNOME в соответствии с LIVE_LOCKSCREEN_MODE."
 
 #. type: IP
-#: en/live-config.7:360
+#: en/live-config.7:372
 #, no-wrap
 msgid "B<kaboom>"
 msgstr "B<kaboom>"
 
 #. type: Plain text
-#: en/live-config.7:362
+#: en/live-config.7:374
 msgid "disables KDE migration wizard (squeeze and newer)."
 msgstr "отключает мастер миграции KDE (squeeze и новее)."
 
 #. type: IP
-#: en/live-config.7:362
+#: en/live-config.7:374
 #, no-wrap
 msgid "B<kde-services>"
 msgstr "B<kde-services>"
 
 #. type: Plain text
-#: en/live-config.7:364
+#: en/live-config.7:376
 msgid "disables some unwanted KDE services (squeeze and newer)."
 msgstr "отключает некоторые нежелательные службы KDE (squeeze и новее)."
 
 #. type: IP
-#: en/live-config.7:364
+#: en/live-config.7:376
 #, no-wrap
 msgid "B<policykit>"
 msgstr "B<policykit>"
 
 #. type: Plain text
-#: en/live-config.7:366
+#: en/live-config.7:378
 msgid "grants user privileges through PolicyKit."
 msgstr "предоставляет привилегии пользователю через PolicyKit."
 
 #. type: IP
-#: en/live-config.7:366
+#: en/live-config.7:378
 #, no-wrap
 msgid "B<ssl-cert>"
 msgstr "B<ssl-cert>"
 
 #. type: Plain text
-#: en/live-config.7:368
+#: en/live-config.7:380
 msgid "regenerates SSL snake-oil certificates."
 msgstr "перегенерирует тестовые SSL-сертификаты (snake-oil certificates)."
 
 #. type: IP
-#: en/live-config.7:368
+#: en/live-config.7:380
 #, no-wrap
 msgid "B<xrdp>"
 msgstr "B<xrdp>"
 
 #. type: Plain text
-#: en/live-config.7:370
+#: en/live-config.7:382
 msgid ""
 "configures relaxed, hardened, or disabled XRDP posture when XRDP is "
 "installed."
@@ -2397,57 +2411,57 @@ msgstr ""
 "установлен."
 
 #. type: IP
-#: en/live-config.7:370
+#: en/live-config.7:382
 #, no-wrap
 msgid "B<anacron>"
 msgstr "B<anacron>"
 
 #. type: Plain text
-#: en/live-config.7:372
+#: en/live-config.7:384
 msgid "disables anacron."
 msgstr "отключает anacron."
 
 #. type: IP
-#: en/live-config.7:372
+#: en/live-config.7:384
 #, no-wrap
 msgid "B<util-linux>"
 msgstr "B<util-linux>"
 
 #. type: Plain text
-#: en/live-config.7:374
+#: en/live-config.7:386
 msgid "disables the util-linux hwclock service."
 msgstr "отключает службу hwclock из util-linux."
 
 #. type: IP
-#: en/live-config.7:374
+#: en/live-config.7:386
 #, no-wrap
 msgid "B<login>"
 msgstr "B<login>"
 
 #. type: Plain text
-#: en/live-config.7:376
+#: en/live-config.7:388
 msgid "disables lastlog."
 msgstr "отключает lastlog."
 
 #. type: IP
-#: en/live-config.7:376
+#: en/live-config.7:388
 #, no-wrap
 msgid "B<xserver-xorg>"
 msgstr "B<xserver-xorg>"
 
 #. type: Plain text
-#: en/live-config.7:378
+#: en/live-config.7:390
 msgid "configures xserver-xorg."
 msgstr "настраивает xserver-xorg."
 
 #. type: IP
-#: en/live-config.7:378
+#: en/live-config.7:390
 #, no-wrap
 msgid "B<network>"
 msgstr "B<сеть>"
 
 #. type: Plain text
-#: en/live-config.7:380
+#: en/live-config.7:392
 msgid ""
 "configures durable wired IPv4 policy through a secure NetworkManager keyfile "
 "or ifupdown stanza. It runs before networking services, validates all "
@@ -2458,13 +2472,13 @@ msgstr ""
 "проверяет все значения и отмечает только после успешной записи."
 
 #. type: IP
-#: en/live-config.7:380
+#: en/live-config.7:392
 #, no-wrap
 msgid "B<openssh-server>"
 msgstr "B<openssh-server>"
 
 #. type: Plain text
-#: en/live-config.7:383
+#: en/live-config.7:395
 msgid ""
 "recreates OpenSSH host keys and writes explicitly requested root-login or "
 "password-authentication policy."
@@ -2473,47 +2487,47 @@ msgstr ""
 "login или password-authentication."
 
 #. type: IP
-#: en/live-config.7:383
+#: en/live-config.7:395
 #, no-wrap
 msgid "B<xfce4-panel>"
 msgstr "B<xfce4-panel>"
 
 #. type: Plain text
-#: en/live-config.7:385
+#: en/live-config.7:397
 msgid "configures xfce4-panel to default settings."
 msgstr "настраивает xfce4-panel на настройки по умолчанию."
 
 #. type: IP
-#: en/live-config.7:385
+#: en/live-config.7:397
 #, no-wrap
 msgid "B<xscreensaver>"
 msgstr "B<xscreensaver>"
 
 #. type: Plain text
-#: en/live-config.7:387
+#: en/live-config.7:399
 msgid "controls xscreensaver locking according to LIVE_LOCKSCREEN_MODE."
 msgstr ""
 "управляет блокировкой xscreensaver в соответствии с LIVE_LOCKSCREEN_MODE."
 
 #. type: IP
-#: en/live-config.7:387
+#: en/live-config.7:399
 #, no-wrap
 msgid "B<broadcom-sta>"
 msgstr "B<broadcom-sta>"
 
 #. type: Plain text
-#: en/live-config.7:389
+#: en/live-config.7:401
 msgid "configures broadcom-sta WLAN drivers."
 msgstr "настраивает драйверы WLAN broadcom-sta."
 
 #. type: IP
-#: en/live-config.7:389
+#: en/live-config.7:401
 #, no-wrap
 msgid "B<hyperv>"
 msgstr "B<hyperv>"
 
 #. type: Plain text
-#: en/live-config.7:391
+#: en/live-config.7:403
 msgid ""
 "configures X11 settings to improve compatibility on Microsoft Hyper-V "
 "platforms."
@@ -2522,38 +2536,41 @@ msgstr ""
 "Microsoft Hyper-V."
 
 #. type: IP
-#: en/live-config.7:391
+#: en/live-config.7:403
 #, no-wrap
 msgid "B<ntfs3>"
 msgstr "B<ntfs3>"
 
 #. type: Plain text
-#: en/live-config.7:393
+#: en/live-config.7:405
 msgid "manages udev rules for NTFS3 support."
 msgstr "управляет правилами udev для поддержки NTFS3."
 
 #. type: IP
-#: en/live-config.7:393
+#: en/live-config.7:405
 #, no-wrap
 msgid "B<config-module-mode>"
 msgstr "B<config-module-mode>"
 
 #. type: Plain text
-#: en/live-config.7:395
+#: en/live-config.7:409
 msgid ""
-"configures system module mode and updates caches, user settings, and dpkg."
+"In B<merged> mode, merges module users and groups with B<minios-update-"
+"users> and starts B<minios-update-cache> in the background. Package state is "
+"prepared separately before components run."
 msgstr ""
-"настраивает режим системных модулей и обновляет кэши, пользовательские "
-"настройки и dpkg."
+"В режиме B<merged> объединяет пользователей и группы модулей с помощью "
+"B<minios-update-users> и запускает B<minios-update-cache> в фоновом режиме. "
+"Состояние пакетов подготавливается отдельно, до запуска компонентов."
 
 #. type: IP
-#: en/live-config.7:395
+#: en/live-config.7:409
 #, no-wrap
 msgid "B<hooks>"
 msgstr "B<hooks>"
 
 #. type: Plain text
-#: en/live-config.7:397
+#: en/live-config.7:411
 msgid ""
 "allows one to run arbitrary commands from a file placed on the live media or "
 "an http/ftp server."
@@ -2562,31 +2579,31 @@ msgstr ""
 "носителе или на http/ftp сервере."
 
 #. type: SH
-#: en/live-config.7:398
+#: en/live-config.7:412
 #, no-wrap
 msgid "FILES"
 msgstr "ФАЙЛЫ"
 
 #. type: IP
-#: en/live-config.7:399
+#: en/live-config.7:413
 #, no-wrap
 msgid "B</etc/live/config.conf>"
 msgstr "B</etc/live/config.conf>"
 
 #. type: IP
-#: en/live-config.7:400
+#: en/live-config.7:414
 #, no-wrap
 msgid "B</etc/live/config.conf.d/*.conf>"
 msgstr "B</etc/live/config.conf.d/*.conf>"
 
 #. type: IP
-#: en/live-config.7:401
+#: en/live-config.7:415
 #, no-wrap
 msgid "B<minios/config.conf>"
 msgstr "B<minios/config.conf>"
 
 #. type: Plain text
-#: en/live-config.7:403
+#: en/live-config.7:417
 msgid ""
 "Configuration file on the live medium, copied to /etc/live/config.conf only "
 "when the destination does not exist."
@@ -2595,31 +2612,31 @@ msgstr ""
 "только если целевой файл отсутствует."
 
 #. type: IP
-#: en/live-config.7:403
+#: en/live-config.7:417
 #, no-wrap
 msgid "B</usr/lib/live/init-config.sh>"
 msgstr "B</usr/lib/live/init-config.sh>"
 
 #. type: IP
-#: en/live-config.7:404
+#: en/live-config.7:418
 #, no-wrap
 msgid "B</usr/lib/live/config.sh>"
 msgstr "B</usr/lib/live/config.sh>"
 
 #. type: IP
-#: en/live-config.7:405
+#: en/live-config.7:419
 #, no-wrap
 msgid "B</usr/lib/live/config/>"
 msgstr "B</usr/lib/live/config/>"
 
 #. type: IP
-#: en/live-config.7:406
+#: en/live-config.7:420
 #, no-wrap
 msgid "B</usr/share/live/config/user-default-groups.d/*.groups>"
 msgstr "B</usr/share/live/config/user-default-groups.d/*.groups>"
 
 #. type: Plain text
-#: en/live-config.7:408
+#: en/live-config.7:422
 msgid ""
 "Module-provided supplementary groups for the live user. Group names may be "
 "separated by whitespace; blank lines and comments beginning with # are "
@@ -2631,82 +2648,82 @@ msgstr ""
 "существуют в текущей системе."
 
 #. type: IP
-#: en/live-config.7:408
+#: en/live-config.7:422
 #, no-wrap
 msgid "B</usr/share/minios/capabilities/minios-live-config.json>"
 msgstr "B</usr/share/minios/capabilities/minios-live-config.json>"
 
 #. type: Plain text
-#: en/live-config.7:410
+#: en/live-config.7:424
 msgid "Machine-readable inventory of supported live-config features."
 msgstr ""
 "Машиночитаемый инвентарный список поддерживаемых возможностей live-config."
 
 #. type: IP
-#: en/live-config.7:410
+#: en/live-config.7:424
 #, no-wrap
 msgid "B</var/lib/live/config/>"
 msgstr "B</var/lib/live/config/>"
 
 #. type: IP
-#: en/live-config.7:411
+#: en/live-config.7:425
 #, no-wrap
 msgid "B</var/log/live/config.log>"
 msgstr "B</var/log/live/config.log>"
 
 #. type: IP
-#: en/live-config.7:413
+#: en/live-config.7:427
 #, no-wrap
 msgid "B</usr/lib/live/config-hooks/*>"
 msgstr "B</usr/lib/live/config-hooks/*>"
 
 #. type: IP
-#: en/live-config.7:414
+#: en/live-config.7:428
 #, no-wrap
 msgid "B<minios/config-hooks/*>"
 msgstr "B<minios/config-hooks/*>"
 
 #. type: IP
-#: en/live-config.7:415
+#: en/live-config.7:429
 #, no-wrap
 msgid "B</usr/lib/live/config-preseed/*>"
 msgstr "B</usr/lib/live/config-preseed/*>"
 
 #. type: IP
-#: en/live-config.7:416
+#: en/live-config.7:430
 #, no-wrap
 msgid "B<minios/config-preseed/*>"
 msgstr "B<minios/config-preseed/*>"
 
 #. type: SH
-#: en/live-config.7:418
+#: en/live-config.7:432
 #, no-wrap
 msgid "SEE ALSO"
 msgstr "СМ. ТАКЖЕ"
 
 #. type: Plain text
-#: en/live-config.7:420
+#: en/live-config.7:434
 msgid "I<live-boot>(7)"
 msgstr "I<live-boot>(7)"
 
 #. type: Plain text
-#: en/live-config.7:422
+#: en/live-config.7:436
 msgid "I<live-build>(7)"
 msgstr "I<live-build>(7)"
 
 #. type: Plain text
-#: en/live-config.7:424
+#: en/live-config.7:438
 msgid "I<live-tools>(7)"
 msgstr "I<live-tools>(7)"
 
 #. type: SH
-#: en/live-config.7:425
+#: en/live-config.7:439
 #, no-wrap
 msgid "HOMEPAGE"
 msgstr "ДОМАШНЯЯ СТРАНИЦА"
 
 #. type: Plain text
-#: en/live-config.7:427
+#: en/live-config.7:441
 msgid ""
 "More information about MiniOS live-config can be found at E<lt>I<https://"
 "github.com/minios-linux/minios-live-config>E<gt>. Information about the "
@@ -2719,13 +2736,13 @@ msgstr ""
 "DebianLive>E<gt>."
 
 #. type: SH
-#: en/live-config.7:428
+#: en/live-config.7:442
 #, no-wrap
 msgid "BUGS"
 msgstr "ОШИБКИ"
 
 #. type: Plain text
-#: en/live-config.7:430
+#: en/live-config.7:444
 msgid ""
 "Bugs can be reported at E<lt>I<https://github.com/minios-linux/minios-live-"
 "config/issues>E<gt>."
@@ -2734,13 +2751,13 @@ msgstr ""
 "minios-live-config/issues>E<gt>."
 
 #. type: SH
-#: en/live-config.7:431
+#: en/live-config.7:445
 #, no-wrap
 msgid "AUTHOR"
 msgstr "АВТОР"
 
 #. type: Plain text
-#: en/live-config.7:432
+#: en/live-config.7:446
 msgid ""
 "live-config was originally written by Daniel Baumann E<lt>I<mail@daniel-"
 "baumann.ch>E<gt>. Since 2016 development has been continued by the Debian "

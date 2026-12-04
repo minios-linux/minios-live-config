@@ -8,7 +8,7 @@
 .\" under certain conditions; see COPYING for details.
 .\"
 .\"
-.TH LIVE\-CONFIG 7 2026\-11\-13 12.0.4 "MiniOS Live Project"
+.TH LIVE\-CONFIG 7 2026\-12\-04 12.1.0 "MiniOS Live Project"
 
 .SH NAME
 \fBlive\-config\fR \- System Configuration Components
@@ -101,7 +101,18 @@ Allows one to set xorg resolution instead of autodetecting it, e.g. 1024x768.
 .IP "\fBlive\-config.wlan\-driver\fR=\fIWLAN_DRIVER\fR | \fBwlan\-driver\fR=\fIWLAN_DRIVER\fR" 4
 Allows one to set WLAN driver instead of autodetecting it. If a PCI ID is specified in /usr/share/live/config/broadcom-sta/\fIDRIVER\fR.ids within the live system, the \fIDRIVER\fR is enforced for these devices. If both a boot parameter and an override are found, the boot parameter takes precedence.
 .IP "\fBlive\-config.module\-mode\fR=simple|merged | \fBmodule\-mode\fR=simple|merged" 4
-Allows you to specify the module mode for live configuration. When set to "merged", the system will update user accounts, rebuild caches, and refresh package settings so that configuration changes are dynamically integrated into the running system.
+Selects the module mode for a live boot. The default is \fBsimple\fR.
+With format\-1 modules, live\-config assembles the writable
+\fB/var/lib/dpkg/status\fR from the modules' \fBstatus.d\fR metadata and
+reconciles it with saved changes in both modes, before running components.
+With legacy modules, \fBsimple\fR uses the full status already visible in
+the live filesystem, while \fBmerged\fR reconciles the modules' full status
+snapshots with saved changes. A chain cannot mix legacy and format\-1 package
+metadata.
+.br
+Separately, in \fBmerged\fR mode the \fBconfig\-module\-mode\fR component
+merges module users and groups and starts rebuilding system caches. This
+component does not prepare the dpkg database.
 .IP "\fBlive\-config.link\-user\-dirs\fR | \fBlink\-user\-dirs\fR" 4
 Links the managed user directories to the configured path on the MiniOS data medium.
 .IP "\fBlive\-config.bind\-user\-dirs\fR | \fBbind\-user\-dirs\fR" 4
@@ -269,7 +280,8 @@ Templates, and Videos are managed. Migration refuses to merge two populated
 trees; disabling the feature copies managed data back. State and status are
 recorded under /var/lib/live/config.
 .IP "\fBLIVE_MODULE_MODE\fR=simple|merged" 4
-This variable holds the state specified by the 'live-config.module-mode' (or 'module-mode') parameter. When it is set to "merged", the live system applies updates (via minios-update-users, minios-update-cache, and minios-update-dpkg) to merge custom configurations with the base environment.
+Sets the module mode described under \fBlive\-config.module\-mode\fR
+(or \fBmodule\-mode\fR). The boot parameter overrides this variable.
 .IP "\fBLIVE_CONFIG_DEBUG\fR=true|false" 4
 This variable corresponds to the '\fBlive\-config.debug\fR' parameter.
 .IP "\fBLIVE_LOG_STORAGE\fR=persistent|volatile" 4
@@ -391,7 +403,9 @@ configures X11 settings to improve compatibility on Microsoft Hyper-V platforms.
 .IP "\fBntfs3\fR" 4
 manages udev rules for NTFS3 support.
 .IP "\fBconfig-module-mode\fR" 4
-configures system module mode and updates caches, user settings, and dpkg.
+In \fBmerged\fR mode, merges module users and groups with
+\fBminios\-update\-users\fR and starts \fBminios\-update\-cache\fR in the
+background. Package state is prepared separately before components run.
 .IP "\fBhooks\fR" 4
 allows one to run arbitrary commands from a file placed on the live media or an http/ftp server.
 

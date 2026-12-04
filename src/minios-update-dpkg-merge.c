@@ -4,15 +4,21 @@
  * writable info directory, new baseline output, final status output.
  * The caller owns locking and atomic publication of the two temporary outputs.
  */
-#define _POSIX_C_SOURCE 200809L
+#define _XOPEN_SOURCE 700
 #include <glib.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
 #include <sys/stat.h>
+#include "minios-dpkg-lock.h"
 
-typedef struct { char *raw, *key; GHashTable *fields; } Record;
+typedef struct {
+    char *raw, *key;
+    GHashTable *fields;
+    guint layer;
+    gboolean owns_payload;
+} Record;
 /* Perl's byte-oriented \s includes vertical tab; g_ascii_isspace does not. */
 static gboolean whitespace(unsigned char c) {
     return c == ' ' || (c >= '\t' && c <= '\r');
@@ -93,6 +99,8 @@ static Record *record(char *text, const char *path, int number, gboolean module)
         while (whitespace(*s)) s++;
         if (!*s) malformed(path, number, i ? "missing or empty Version field" : "missing or empty Package field");
     }
+    /* dpkg permits an archless residual alongside concrete architectures.
+     * It must not replace a native or foreign architecture's selection. */
     r->key = g_strconcat(field(r, "package"), "\037", field(r, "architecture"), NULL);
     return r;
 }
@@ -166,6 +174,15 @@ static int version_compare(const char *left, const char *right) {
     g_free(a); g_free(b);
     return result;
 }
+
+static gboolean prefer_module_record(Record *next, Record *old) {
+    const char *next_version = field(next, "version"), *old_version = field(old, "version");
+    /* A residual selection does not supersede an actual package snapshot.
+     * If both are residual, keep the selection in the higher branch. */
+    if (!*next_version || !*old_version) return !*old_version;
+    return version_compare(next_version, old_version) > 0;
+}
+
 static GHashTable *parse(const char *path, gboolean module) {
     GHashTable *records = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, record_free);
     if (!input_exists(path, FALSE)) return records;
@@ -205,7 +222,7 @@ static GHashTable *parse(const char *path, gboolean module) {
         if (*p) {
             Record *r = record(paragraph, path, ++number, module);
             Record *old = g_hash_table_lookup(records, r->key);
-            if (!module || !old || version_compare(field(r, "version"), field(old, "version")) > 0)
+            if (!module || !old || prefer_module_record(r, old))
                 g_hash_table_replace(records, r->key, r);
             else
                 record_free(r);
@@ -215,6 +232,245 @@ static GHashTable *parse(const char *path, gboolean module) {
     g_free(text);
     return records;
 }
+
+typedef struct { char kind; const char *root; } StatusLayer;
+
+static gboolean path_in_layer(const char *root, const char *path) {
+    char *resolved = realpath(path, NULL);
+    if (!resolved) return FALSE;
+    gboolean inside = !strcmp(root, resolved) ||
+        (g_str_has_prefix(resolved, root) && resolved[strlen(root)] == '/');
+    free(resolved);
+    return inside;
+}
+
+static GHashTable *conffile_hashes(Record *r) {
+    GHashTable *hashes = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    g_auto(GStrv) lines = g_strsplit(field(r, "conffiles"), "\n", -1);
+    for (char **line = lines; *line; line++) {
+        char *path = g_strstrip(*line);
+        char *hash = strrchr(path, ' ');
+        if (*path != '/' || !hash) continue;
+        gboolean removed = !strcmp(hash + 1, "obsolete") || !strcmp(hash + 1, "remove-on-upgrade");
+        if (removed) {
+            *hash = '\0';
+            hash = strrchr(g_strchomp(path), ' ');
+            if (!hash) continue;
+        }
+        *hash++ = '\0';
+        /* Keep the classification even when there is no usable checksum. */
+        gboolean valid = strlen(hash) == 32 && strspn(hash, "0123456789abcdefABCDEF") == 32;
+        char *value = NULL;
+        if (!removed) value = valid ? g_ascii_strdown(hash, -1) : g_strdup("");
+        g_hash_table_replace(hashes, g_strdup(path), value);
+    }
+    return hashes;
+}
+
+static char *package_file(const char *root, const char *path, struct stat *st) {
+    char *file = g_build_filename(root, path, NULL);
+    g_autofree char *parent = g_path_get_dirname(file);
+    if (!lstat(file, st) && (S_ISREG(st->st_mode) || S_ISLNK(st->st_mode)) &&
+        path_in_layer(root, parent)) return file;
+    g_free(file);
+    return NULL;
+}
+
+static char *file_below(GArray *layers, guint before, const char *path, struct stat *st) {
+    while (before > 0) {
+        const char *root = g_array_index(layers, StatusLayer, --before).root;
+        char *file = package_file(root, path, st);
+        if (file) return file;
+    }
+    return NULL;
+}
+
+static gboolean changed_payload(const char *file, const struct stat *st, const char *lower, const struct stat *old) {
+    if (!lower || S_ISLNK(st->st_mode) != S_ISLNK(old->st_mode) || st->st_size != old->st_size) return TRUE;
+    if (st->st_dev == old->st_dev && st->st_ino == old->st_ino) return FALSE;
+    if (S_ISLNK(st->st_mode)) {
+        g_autofree char *target = g_file_read_link(file, NULL);
+        g_autofree char *prior = g_file_read_link(lower, NULL);
+        return target && prior && strcmp(target, prior);
+    }
+    if (!st->st_size) return FALSE;
+    g_autoptr(GMappedFile) data = g_mapped_file_new(file, FALSE, NULL);
+    g_autoptr(GMappedFile) prior = g_mapped_file_new(lower, FALSE, NULL);
+    if (!data || !prior) return FALSE;
+    gsize length = g_mapped_file_get_length(data);
+    return length != g_mapped_file_get_length(prior) ||
+        (length && memcmp(g_mapped_file_get_contents(data), g_mapped_file_get_contents(prior), length));
+}
+
+enum package_payload { NO_PAYLOAD, PARTIAL_PAYLOAD, COMPLETE_PAYLOAD };
+
+/* A changed, pristine set of packaged conffiles can prove a replacement
+ * when the ordinary payload is unchanged or the package has none. */
+static enum package_payload package_payload(GArray *layers, guint index, const char *info,
+                                             Record *r, Record *reference) {
+    const char *pkg = field(r, "package"), *arch = field(r, "architecture");
+    if (!info || !*field(r, "version") || strchr(pkg, '/') || strchr(arch, '/')) return NO_PAYLOAD;
+    g_autofree char *name = !strcmp(field(r, "multi-arch"), "same")
+        ? g_strdup_printf("%s:%s.list", pkg, arch) : g_strdup_printf("%s.list", pkg);
+    g_autofree char *list = g_build_filename(info, name, NULL);
+    struct stat st;
+    if (lstat(list, &st) || !S_ISREG(st.st_mode)) return NO_PAYLOAD;
+    g_autofree char *data = NULL;
+    gsize length;
+    if (!g_file_get_contents(list, &data, &length, NULL) || memchr(data, '\0', length)) return NO_PAYLOAD;
+    const char *root = g_array_index(layers, StatusLayer, index).root;
+    g_autoptr(GHashTable) config = conffile_hashes(r);
+    g_autoptr(GHashTable) old_config = conffile_hashes(reference);
+    g_auto(GStrv) paths = g_strsplit(data, "\n", -1);
+    gboolean ordinary = FALSE, missing = FALSE, changed = FALSE;
+    for (char **path = paths; *path; path++) {
+        if (**path != '/') continue;
+        if (g_hash_table_contains(config, *path) || g_hash_table_contains(old_config, *path)) continue;
+        g_autofree char *file = package_file(root, *path, &st);
+        if (file) {
+            ordinary = TRUE;
+            if (reference && !changed) {
+                struct stat old;
+                const char *old_root = g_array_index(layers, StatusLayer, reference->layer).root;
+                g_autofree char *lower = package_file(old_root, *path, &old);
+                if (!lower) lower = file_below(layers, index, *path, &old);
+                changed = changed_payload(file, &st, lower, &old);
+            }
+        } else if (!missing) {
+            /* Ignore directories and paths never installed (for example
+             * Ubuntu minimum's path-exclude docs). A file still supplied
+             * by any active layer is evidence of a partial copy-up. */
+            g_autofree char *elsewhere = file_below(layers, layers->len, *path, &st);
+            missing = elsewhere != NULL;
+        }
+    }
+    enum package_payload incomplete = ordinary ? PARTIAL_PAYLOAD : NO_PAYLOAD;
+    if (missing) return incomplete;
+    if (ordinary && (!reference || changed)) return COMPLETE_PAYLOAD;
+
+    GHashTableIter it; gpointer path, checksum;
+    g_hash_table_iter_init(&it, config);
+    while (g_hash_table_iter_next(&it, &path, &checksum)) {
+        const char *expected = checksum;
+        if (!expected) continue;
+        if (!*expected) return incomplete;
+        g_autofree char *file = package_file(root, path, &st);
+        g_autofree char *text = NULL;
+        if (!file || !S_ISREG(st.st_mode) || !g_file_get_contents(file, &text, &length, NULL)) return incomplete;
+        g_autofree char *hash = g_compute_checksum_for_data(G_CHECKSUM_MD5, (const guchar *)text, length);
+        if (strcmp(hash, expected)) return incomplete;
+        if (g_strcmp0(expected, g_hash_table_lookup(old_config, path))) changed = TRUE;
+    }
+    return changed ? COMPLETE_PAYLOAD : incomplete;
+}
+
+static char *layer_info(const char *root) {
+    char *info = g_build_filename(root, "var/lib/dpkg/info", NULL);
+    if (path_in_layer(root, info)) return info;
+    g_free(info);
+    return NULL;
+}
+
+static GHashTable *layer_status(const char *root) {
+    g_autofree char *path = g_build_filename(root, "var/lib/dpkg/status", NULL);
+    struct stat st;
+    if (lstat(path, &st) || !S_ISREG(st.st_mode)) {
+        fprintf(stderr, "Cannot read legacy module status: %s\n", path);
+        exit(1);
+    }
+    return parse(path, TRUE);
+}
+
+static GArray *read_status_layers(const char *inventory, char **contents, guint *canonical) {
+    /* Each NUL-delimited entry has a role byte followed by the layer root:
+     * previous cumulative (p), canonical (c), independent (i), or data-only (d). */
+    gsize size;
+    if (!g_file_get_contents(inventory, contents, &size, NULL) || !size || (*contents)[size - 1])
+        goto invalid;
+    GArray *layers = g_array_new(FALSE, FALSE, sizeof(StatusLayer));
+    for (const char *entry = *contents; entry < *contents + size; entry += strlen(entry) + 1) {
+        if (!*entry || entry[1] != '/' || !strchr("pcid", entry[0])) goto invalid;
+        StatusLayer layer = {entry[0], entry + 1};
+        if (layer.kind == 'c') {
+            if (*canonical != G_MAXUINT) goto invalid;
+            *canonical = layers->len;
+        } else if (layer.kind == 'p' && *canonical != G_MAXUINT) {
+            goto invalid;
+        }
+        g_array_append_val(layers, layer);
+    }
+    if (*canonical != G_MAXUINT) return layers;
+invalid:
+    fprintf(stderr, "Invalid cumulative status layer inventory: %s\n", inventory);
+    exit(1);
+}
+
+static GHashTable *compose_cumulative(const char *inventory) {
+    g_autofree char *contents = NULL;
+    guint canonical = G_MAXUINT;
+    g_autoptr(GArray) layers = read_status_layers(inventory, &contents, &canonical);
+    const char *root = g_array_index(layers, StatusLayer, canonical).root;
+    GHashTable *base = layer_status(root);
+    guint first_extra = 0;
+    while (first_extra < layers->len && g_array_index(layers, StatusLayer, first_extra).kind != 'i')
+        first_extra++;
+    if (first_extra == layers->len) return base;
+
+    g_autoptr(GHashTable) system_keys = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    GHashTableIter it; gpointer value;
+    g_hash_table_iter_init(&it, base);
+    while (g_hash_table_iter_next(&it, NULL, &value)) {
+        Record *r = value;
+        r->layer = canonical;
+        g_hash_table_add(system_keys, g_strdup(r->key));
+    }
+    /* Earlier marked records identify purges and locate unchanged payload
+     * inherited by the canonical snapshot. They are never published. */
+    for (guint i = 0; i < canonical; i++) {
+        StatusLayer *layer = &g_array_index(layers, StatusLayer, i);
+        if (layer->kind != 'p') continue;
+        g_autoptr(GHashTable) previous = layer_status(layer->root);
+        g_autofree char *info = layer_info(layer->root);
+        g_hash_table_iter_init(&it, previous);
+        while (g_hash_table_iter_next(&it, NULL, &value)) {
+            Record *r = value, *next = g_hash_table_lookup(base, r->key);
+            g_hash_table_add(system_keys, g_strdup(r->key));
+            if (next && !strcmp(field(next, "version"), field(r, "version")) &&
+                package_payload(layers, i, info, r, NULL) != NO_PAYLOAD) next->layer = i;
+        }
+    }
+    g_autofree char *info = layer_info(root);
+    g_hash_table_iter_init(&it, base);
+    while (g_hash_table_iter_next(&it, NULL, &value)) {
+        Record *r = value;
+        if (r->layer != canonical && package_payload(layers, canonical, info, r, NULL) != NO_PAYLOAD)
+            r->layer = canonical;
+    }
+    for (guint i = first_extra; i < layers->len; i++) {
+        StatusLayer *layer = &g_array_index(layers, StatusLayer, i);
+        if (layer->kind != 'i') continue;
+        g_autoptr(GHashTable) extra = layer_status(layer->root);
+        g_autofree char *extra_info = layer_info(layer->root);
+        g_hash_table_iter_init(&it, extra);
+        while (g_hash_table_iter_next(&it, NULL, &value)) {
+            Record *r = value, *old = g_hash_table_lookup(base, r->key);
+            r->layer = i;
+            r->owns_payload = package_payload(layers, i, extra_info, r, old) == COMPLETE_PAYLOAD;
+            if (g_hash_table_contains(system_keys, r->key)) {
+                /* An independent layer must actually supersede the system
+                 * payload, or explicitly reinstall above a system purge. */
+                if (!r->owns_payload || i <= (old ? old->layer : canonical)) continue;
+            } else if (old && !r->owns_payload &&
+                       (old->owns_payload || !prefer_module_record(r, old))) {
+                continue;
+            }
+            g_hash_table_iter_steal(&it);
+            g_hash_table_replace(base, r->key, r);
+        }
+    }
+    return base;
+}
+
 enum field_scope { ALL_FIELDS, EXCEPT_STATUS, EXCEPT_TRIGGER_STATE };
 static gboolean same_fields(Record *a, Record *b, enum field_scope scope) {
     if (!a || !b) return FALSE;
@@ -295,7 +551,8 @@ static Record *rewrite_state(Record *base, const char *selection, char **words,
 }
 /* TRUE also covers formatting-only Status differences, and selection changes
  * dropped because the package no longer exists in the mounted module set. */
-static gboolean merge_selection(Record *current, Record *previous, Record *next, gboolean info, Record **result) {
+static gboolean merge_selection(Record *current, Record *previous, Record *next, gboolean info,
+                                gboolean legacy_bootstrap, Record **result) {
     *result = NULL;
     char **cur = status_words(current), **old = status_words(previous);
     /* dpkg --set-selections may have created just a selection before the
@@ -303,10 +560,11 @@ static gboolean merge_selection(Record *current, Record *previous, Record *next,
     gboolean residual = next && !previous && cur && !strcmp(cur[1], "ok") &&
         !strcmp(cur[2], "not-installed") && !*field(current, "version");
     /* 12.0.0 could carry the entire obsolete module version for a hold.
-     * Preserve its selection when replacing that stale metadata, but never
-     * replace a local install evidenced by writable package files. */
+     * A v5 snapshot without a baseline may instead differ only in metadata
+     * at the same version. Carry the selection, unless writable info backs
+     * the local record. */
     gboolean stale = cur && old && !info && strcmp(cur[0], old[0]) &&
-        strcmp(field(current, "version"), field(previous, "version")) &&
+        (legacy_bootstrap || strcmp(field(current, "version"), field(previous, "version"))) &&
         !strcmp(field(current, "triggers-awaited"), field(previous, "triggers-awaited")) &&
         !strcmp(field(current, "triggers-pending"), field(previous, "triggers-pending"));
     gboolean selection_only = residual || (cur && old &&
@@ -479,11 +737,23 @@ static void write_status(const char *path, GHashTable *records) {
     g_list_free(keys);
 }
 int main(int argc, char **argv) {
+    const char *program = argv[0];
+    if (argc >= 4 && !strcmp(argv[1], "locked"))
+        minios_dpkg_locked("minios-update-dpkg-merge", argv[2], argv + 3);
+    if (argc == 3 && !strcmp(argv[1], "check-locked")) {
+        minios_dpkg_check_locks("minios-update-dpkg-merge", argv[2]);
+        return 0;
+    }
+    gboolean cumulative = argc > 1 && !strcmp(argv[1], "--cumulative");
+    gboolean legacy = cumulative || (argc > 1 && !strcmp(argv[1], "--legacy"));
+    if (legacy) { argc--; argv++; }
     if (argc != 7 && argc != 8) {
-        fprintf(stderr, "Usage: %s MODULE_STATUS CURRENT_STATUS PREVIOUS_BASE CHANGES_INFO BASE_OUT FINAL_OUT [MERGED_ROOT]\n", argv[0]);
+        fprintf(stderr, "Usage: %s [--legacy|--cumulative] MODULE_STATUS CURRENT_STATUS PREVIOUS_BASE CHANGES_INFO BASE_OUT FINAL_OUT [MERGED_ROOT]\n", program);
+        fprintf(stderr, "       %s locked ROOT COMMAND...\n", program);
         return 1;
     }
-    GHashTable *base = parse(argv[1], TRUE), *current = parse(argv[2], FALSE);
+    GHashTable *base = cumulative ? compose_cumulative(argv[1]) : parse(argv[1], TRUE);
+    GHashTable *current = parse(argv[2], FALSE);
     gboolean has_previous = input_exists(argv[3], FALSE);
     GPtrArray *dirs = g_ptr_array_new_with_free_func(g_free);
     GHashTable *previous = parse(argv[3], FALSE), *info = info_index(argv[4], dirs);
@@ -510,7 +780,7 @@ int main(int argc, char **argv) {
         }
         if (same(r, old)) continue;
         if (merge_triggers(r, old, next, info_present, &selected) ||
-            merge_selection(r, old, next, info_present, &selected)) {
+            merge_selection(r, old, next, info_present, legacy && !has_previous, &selected)) {
             if (selected) {
                 g_ptr_array_add(selections, selected);
                 g_hash_table_insert(final, selected->key, selected);
@@ -519,7 +789,10 @@ int main(int argc, char **argv) {
         }
         /* Selections for absent packages and outstanding trigger work can
          * exist entirely in status, without a writable info file. */
-        char **words = has_previous && !old ? status_words(r) : NULL;
+        /* v5 persistence did not necessarily save a module baseline. Preserve
+         * its status-only local edits, but do not import orphan installed
+         * records from the old merged cache. */
+        char **words = (has_previous || legacy) && !old ? status_words(r) : NULL;
         gboolean status_only = words && (strcmp(words[2], "installed") || strcmp(words[1], "ok"));
         g_strfreev(words);
         if (info_present || status_only ||

@@ -1,0 +1,5 @@
+// Existing format-1 live images still need an automatically installed helper
+// after their packages stop depending on it.
+APT::NeverAutoRemove {
+    "^minios-dpkg-state$";
+};

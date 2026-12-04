@@ -34,6 +34,17 @@ keyboard, autologin, services, network, user media, security posture, module
 mode, hooks, debugging, and log export. Consumers must inspect individual
 entries rather than infer support from the package version.
 
+## Module mode
+
+`live-config.module-mode` (`module-mode`, `LIVE_MODULE_MODE`) accepts `simple`
+and `merged`; `simple` is the boot default. Both modes assemble writable
+dpkg status from format-1 `status.d/` metadata before running components.
+With legacy modules, `simple` uses the full status already visible in the live
+filesystem and `merged` reconciles the modules' full status snapshots with
+saved changes. A chain cannot mix legacy and format-1 package metadata.
+Separately, in `merged` mode `1220-config-module-mode` merges module users
+and groups and starts rebuilding system caches.
+
 ## Wired network
 
 | Config key | Values | Behavior |

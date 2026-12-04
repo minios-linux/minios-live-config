@@ -1,3 +1,16 @@
+minios-live-config (12.1.0) unstable; urgency=medium
+
+  * Boot homogeneous legacy module chains without minios-dpkg-state:
+    simple mode uses the effective dpkg status; merged mode reconciles
+    module snapshots and saved changes.
+  * Continue assembling format-1 status in both modes and reject mixed
+    package-state formats.
+  * Hold the dpkg frontend and database locks through reconciliation and
+    publication, and retain an installed format-1 helper during APT
+    autoremove.
+
+ -- crims0n <crims0n@minios.dev>  Fri, 04 Dec 2026 17:14:54 +0300
+
 minios-live-config (12.0.4) unstable; urgency=medium
 
   * Build both init backends on Ubuntu so the Bionic-built packages can

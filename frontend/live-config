@@ -58,6 +58,9 @@ Cmdline ()
 	do
 		case "${_PARAMETER}" in
 			# Components
+			live-config.module-mode=*|module-mode=*)
+				LIVE_MODULE_MODE="${_PARAMETER#*module-mode=}"
+				;;
 			live-config.components=*|components=*)
 				# Only run requested components
 				LIVE_CONFIG_COMPONENTS="${_PARAMETER#*components=}"
@@ -185,14 +188,14 @@ Main ()
 	esac
 
 	# Configuring system
-	# Module images contain status.d only. Materialize dpkg state synchronously
-	# before any component can query or reconfigure packages, in every module mode.
+	# Format-1 modules need a full status before any package-aware component.
+	# Legacy images retain their original simple/merged boot policy.
 	_BUNDLES="$(get_live_bundles_path)"
 	_CHANGES="$(get_live_changes_path)"
 	if [ -d "${_CHANGES}/changes" ] && [ -d "${_CHANGES}/workdir" ]; then
 		_CHANGES="${_CHANGES}/changes"
 	fi
-	/usr/sbin/minios-update-dpkg "${_BUNDLES}" "${_CHANGES}" || exit 1
+	/usr/sbin/minios-update-dpkg "${_BUNDLES}" "${_CHANGES}" "${LIVE_MODULE_MODE:-simple}" || exit 1
 
 	_COMPONENTS="$(echo ${_COMPONENTS} | sed -e 's| |\n|g' | sort -u)"
 

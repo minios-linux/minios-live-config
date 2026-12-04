@@ -13,7 +13,7 @@
 .\" This file was generated with po4a. Translate the source file.
 .\"
 .\"*******************************************************************
-.TH LIVE\-CONFIG 7 2026\-11\-13 12.0.4 "Proyek MiniOS Live"
+.TH LIVE\-CONFIG 7 2026\-12\-04 12.1.0 "Proyek MiniOS Live"
 
 .SH NAMA
 \fBlive\-config\fP \- Komponen Konfigurasi Sistem
@@ -169,10 +169,18 @@ secara otomatis. Jika ID PCI ditentukan dalam
 \fIDRIVER\fP diberlakukan untuk perangkat ini. Jika parameter boot dan override
 ditemukan, parameter boot yang diutamakan.
 .IP "\fBlive\-config.module\-mode\fP=simple|merged | \fBmodule\-mode\fP=simple|merged" 4
-Memungkinkan Anda menentukan mode modul untuk konfigurasi live. Jika disetel
-ke "merged", sistem akan memperbarui akun pengguna, membangun ulang cache,
-dan menyegarkan pengaturan paket agar perubahan konfigurasi terintegrasi
-secara dinamis ke dalam sistem yang sedang berjalan.
+Memilih mode modul untuk boot live. Nilai default\-nya adalah \fBsimple\fP.
+Dengan modul format\-1, live\-config menyusun \fB/var/lib/dpkg/status\fP yang
+dapat ditulis dari metadata \fBstatus.d\fP modul dan merekonsiliasikannya
+dengan perubahan tersimpan dalam kedua mode, sebelum menjalankan komponen.
+Dengan modul lama, \fBsimple\fP menggunakan seluruh status yang sudah terlihat
+di sistem berkas live, sedangkan \fBmerged\fP merekonsiliasi snapshot status
+lengkap modul dengan perubahan tersimpan. Rantai tidak dapat mencampur
+metadata paket lama dan format\-1.
+.br
+Selain itu, dalam mode \fBmerged\fP, komponen \fBconfig\-module\-mode\fP
+menggabungkan pengguna dan grup modul serta mulai membangun ulang cache
+sistem. Komponen ini tidak menyiapkan basis data dpkg.
 .IP "\fBlive\-config.link\-user\-dirs\fP | \fBlink\-user\-dirs\fP" 4
 Membuat tautan direktori pengguna yang dikelola ke path yang dikonfigurasi
 pada media data MiniOS.
@@ -456,11 +464,8 @@ Videos dikelola. Migrasi menolak menggabungkan dua pohon yang sudah berisi
 data; menonaktifkan fitur akan menyalin data yang dikelola kembali. Status
 dan catatan dicatat di bawah /var/lib/live/config.
 .IP \fBLIVE_MODULE_MODE\fP=simple|merged 4
-Variabel ini menyimpan status yang ditentukan oleh parameter
-\&'live\-config.module\-mode' (atau 'module\-mode'). Jika disetel ke "merged",
-sistem live akan menerapkan pembaruan (melalui minios\-update\-users,
-minios\-update\-cache, dan minios\-update\-dpkg) untuk menggabungkan konfigurasi
-khusus dengan lingkungan dasar.
+Mengatur mode modul yang dijelaskan pada \fBlive\-config.module\-mode\fP (atau
+\fBmodule\-mode\fP). Parameter boot mengesampingkan variabel ini.
 .IP \fBLIVE_CONFIG_DEBUG\fP=true|false 4
 Variabel ini sesuai dengan parameter '\fBlive\-config.debug\fP'.
 .IP \fBLIVE_LOG_STORAGE\fP=persistent|volatile 4
@@ -631,8 +636,10 @@ platform Microsoft Hyper\-V.
 .IP \fBntfs3\fP 4
 Mengelola aturan udev untuk dukungan NTFS3.
 .IP \fBconfig\-module\-mode\fP 4
-Mengonfigurasi mode modul sistem dan memperbarui cache, pengaturan pengguna,
-dan dpkg.
+Dalam mode \fBmerged\fP, menggabungkan pengguna dan grup modul dengan
+\fBminios\-update\-users\fP dan memulai \fBminios\-update\-cache\fP di latar
+belakang. Status paket disiapkan secara terpisah sebelum komponen
+dijalankan.
 .IP \fBhooks\fP 4
 Memungkinkan seseorang untuk menjalankan perintah arbitrer dari sebuah file
 yang ditempatkan di media live atau server http/ftp.

@@ -13,7 +13,7 @@
 .\" This file was generated with po4a. Translate the source file.
 .\"
 .\"*******************************************************************
-.TH LIVE\-CONFIG 7 2026\-11\-13 12.0.4 "Projeto MiniOS Live"
+.TH LIVE\-CONFIG 7 2026\-12\-04 12.1.0 "Projeto MiniOS Live"
 
 .SH NOME
 \fBlive\-config\fP \- Componentes de Configuração do Sistema
@@ -165,11 +165,19 @@ dentro do sistema live, o \fIDRIVER\fP é imposto para esses dispositivos. Se um
 parâmetro de inicialização e uma substituição forem encontrados, o parâmetro
 de inicialização terá precedência.
 .IP "\fBlive\-config.module\-mode\fP=simple|merged | \fBmodule\-mode\fP=simple|merged" 4
-Permite especificar o modo do módulo para a configuração ao vivo. Quando
-definido como "merged", o sistema atualizará as contas de usuário,
-reconstruirá os caches e atualizará as configurações dos pacotes para que as
-alterações de configuração sejam integradas dinamicamente ao sistema em
-execução.
+Seleciona o modo dos módulos para uma inicialização live. O padrão é
+\fBsimple\fP. Com módulos de formato 1, live\-config monta o
+\fB/var/lib/dpkg/status\fP gravável a partir dos metadados \fBstatus.d\fP dos
+módulos e reconcilia\-o com as alterações guardadas em ambos os modos, antes
+de executar os componentes. Com módulos legados, \fBsimple\fP usa o estado
+completo já visível no sistema de ficheiros live, enquanto \fBmerged\fP
+reconcilia as capturas completas do estado dos módulos com as alterações
+guardadas. Uma cadeia não pode misturar metadados de pacotes legados e de
+formato 1.
+.br
+Separadamente, no modo \fBmerged\fP, o componente \fBconfig\-module\-mode\fP combina
+os utilizadores e grupos dos módulos e começa a reconstruir as caches do
+sistema. Este componente não prepara a base de dados do dpkg.
 .IP "\fBlive\-config.link\-user\-dirs\fP | \fBlink\-user\-dirs\fP" 4
 Cria links simbólicos dos diretórios de usuário gerenciados para o caminho
 configurado no meio de dados do MiniOS.
@@ -464,11 +472,8 @@ migração recusa mesclar duas árvores já preenchidas; desabilitar o recurso
 copia os dados gerenciados de volta. O estado e o status são registrados em
 /var/lib/live/config.
 .IP \fBLIVE_MODULE_MODE\fP=simple|merged 4
-Esta variável contém o estado especificado pelo parâmetro
-\&'live\-config.module\-mode' (ou 'module\-mode'). Quando definida como "merged",
-o sistema live aplica atualizações (via minios\-update\-users,
-minios\-update\-cache e minios\-update\-dpkg) para mesclar configurações
-personalizadas com o ambiente base.
+Define o modo dos módulos descrito em \fBlive\-config.module\-mode\fP (ou
+\fBmodule\-mode\fP). O parâmetro de arranque substitui esta variável.
 .IP \fBLIVE_CONFIG_DEBUG\fP=true|false 4
 Esta variável corresponde ao parâmetro '\fBlive\-config.debug\fP'.
 .IP \fBLIVE_LOG_STORAGE\fP=persistente|volátil 4
@@ -636,8 +641,10 @@ plataformas Microsoft Hyper\-V.
 .IP \fBntfs3\fP 4
 Gerencia regras udev para suporte a NTFS3.
 .IP \fBmodo\-do\-módulo\-config\fP 4
-Configura o modo do módulo do sistema e atualiza caches, configurações do
-usuário e dpkg.
+No modo \fBmerged\fP, combina os utilizadores e grupos dos módulos com
+\fBminios\-update\-users\fP e inicia \fBminios\-update\-cache\fP em segundo plano. O
+estado dos pacotes é preparado separadamente, antes da execução dos
+componentes.
 .IP \fBhooks\fP 4
 Permite executar comandos arbitrários de um arquivo colocado na mídia live
 ou em um servidor http/ftp.

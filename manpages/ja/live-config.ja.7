@@ -13,7 +13,7 @@
 .\" This file was generated with po4a. Translate the source file.
 .\"
 .\"*******************************************************************
-.TH LIVE\-CONFIG 7 2026\-11\-13 12.0.4 "MiniOS Live Project"
+.TH LIVE\-CONFIG 7 2026\-12\-04 12.1.0 "MiniOS Live Project"
 
 .SH 名前
 \fBlive\-config\fP \- システム設定構成要素
@@ -130,7 +130,16 @@ WLAN ドライバを自動検出に代えてセットします。Live システ�
 /usr/share/live/config/broadcom\-sta/\fIドライバ\fP.ids で PCI ID
 が指定された場合は対象デバイスについてその\fIドライバ\fPを強制的に使います。ブートパラメータと別の設定が両方ともある場合はブートパラメータが優先されます。
 .IP "\fBlive\-config.module\-mode\fP=simple|merged | \fBmodule\-mode\fP=simple|merged" 4
-ライブ構成のモジュールモードを指定できます。"merged"に設定すると、システムはユーザーアカウントを更新し、キャッシュを再構築し、パッケージ設定を更新して、構成変更を動的に稼働中のシステムに統合します。
+ライブブートのモジュールモードを選択します。デフォルトは \fBsimple\fP です。format\-1 モジュールでは、live\-config
+はモジュールの \fBstatus.d\fP メタデータから書き込み可能な \fB/var/lib/dpkg/status\fP
+を組み立て、コンポーネントの実行前に、どちらのモードでも保存済みの変更と調整します。レガシーモジュールでは、\fBsimple\fP
+はライブファイルシステムですでに参照できる完全なステータスを使用し、\fBmerged\fP
+はモジュールの完全なステータススナップショットを保存済みの変更と調整します。1つのチェーンにレガシー形式と format\-1
+形式のパッケージメタデータを混在させることはできません。
+.br
+別途、\fBmerged\fP モードでは、\fBconfig\-module\-mode\fP
+コンポーネントがモジュールのユーザーとグループを統合し、システムキャッシュの再構築を開始します。このコンポーネントは dpkg
+データベースを準備しません。
 .IP "\fBlive\-config.link\-user\-dirs\fP | \fBlink\-user\-dirs\fP" 4
 管理対象のユーザーディレクトリを、MiniOS データメディア上の設定されたパスにシンボリックリンクします。
 .IP "\fBlive\-config.bind\-user\-dirs\fP | \fBbind\-user\-dirs\fP" 4
@@ -344,9 +353,8 @@ toram、toram=full、toram=trim は拒否されます。アクティブな永続
 が管理されます。マイグレーションは、2つのデータツリーがすでにデータを持っている場合は統合を拒否します。機能を無効にすると、管理対象データがバックアップとしてコピーされます。状態とステータスは
 /var/lib/live/config 以下に記録されます。
 .IP \fBLIVE_MODULE_MODE\fP=simple|merged 4
-この変数は 'live\-config.module\-mode'（または
-\&'module\-mode'）パラメータで指定された状態を保持します。"merged"に設定されている場合、ライブシステムは更新（minios\-update\-users、minios\-update\-cache、minios\-update\-dpkg
-を介して）を適用し、カスタム構成を基本環境と統合します。
+\fBlive\-config.module\-mode\fP（または
+\fBmodule\-mode\fP）で説明されているモジュールモードを設定します。ブートパラメーターはこの変数より優先されます。
 .IP \fBLIVE_CONFIG_DEBUG\fP=true|false 4
 この変数は「\fBlive\-config.debug\fP」パラメータに相当します。
 .IP \fBLIVE_LOG_STORAGE\fP=persistent|volatile 4
@@ -484,7 +492,8 @@ Microsoft Hyper\-Vプラットフォーム上での互換性向上のため、X1
 .IP \fBntfs3\fP 4
 NTFS3 サポートのための udev ルールを管理します。
 .IP \fBconfig\-module\-mode\fP 4
-システムモジュールモードを設定し、キャッシュ、ユーザー設定、および dpkg を更新します。
+\fBmerged\fP モードでは、モジュールのユーザーとグループを \fBminios\-update\-users\fP で統合し、バックグラウンドで
+\fBminios\-update\-cache\fP を開始します。パッケージの状態は、コンポーネントの実行前に別途準備されます。
 .IP \fBhooks\fP 4
 Live メディアや http/ftp サーバに置かれたファイルから任意の任意のコマンドを実行します。
 

@@ -14,7 +14,6 @@ Architecture: any
 Depends: minios-live-config-systemd | minios-live-config-sysvinit | minios-live-config-backend,
          bash (>= 4.0),
          util-linux,
-         minios-dpkg-state (= ${binary:Version}),
          ${shlibs:Depends},
          ${misc:Depends}
 Recommends: iproute2 | iproute,
@@ -25,6 +24,7 @@ Recommends: iproute2 | iproute,
             sudo,
             user-setup
 Suggests: pciutils,
+          minios-dpkg-state,
           wget,
           shared-mime-info,
           gdk-pixbuf2.0-bin,

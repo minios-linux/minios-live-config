@@ -12,6 +12,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include "minios-dpkg-lock.h"
 
 #define FORMAT "minios-dpkg-state 1\n"
 #define DB "var/lib/dpkg"
@@ -404,32 +405,6 @@ static void pack(const char *root, const char *explicit_base) {
     g_free(old); g_free(target); g_free(tmp); g_free(db); g_free(status);
     g_free(build); g_free(base); g_free(merge); g_free(merge_base);
 }
-static void locked(const char *root, char **command) {
-    check_db_path(root);
-    const char *names[] = {"lock-frontend", "lock"};
-    for (size_t i = 0; i < G_N_ELEMENTS(names); i++) {
-        char *path = g_build_filename(root, DB, names[i], NULL);
-        int fd = open(path, O_RDWR | O_CREAT | O_NOFOLLOW, 0660);
-        if (fd < 0) die("cannot open lock %s: %s", path, strerror(errno));
-        struct flock lock = {.l_type = F_WRLCK, .l_whence = SEEK_SET};
-        /* Linux OFD locks conflict with dpkg's POSIX locks and survive exec.
-         * Keep descriptors high so the frontend's own fd 9 cannot replace one. */
-        int held = fcntl(fd, F_DUPFD, 64);
-        close(fd);
-        if (held < 0) die("cannot retain lock %s: %s", path, strerror(errno));
-        if (fcntl(held, F_OFD_SETLK, &lock)) {
-            if (errno == EAGAIN || errno == EACCES) die("dpkg database is busy: %s", path);
-            die("cannot acquire lock %s: %s", path, strerror(errno));
-        }
-        char descriptor[32];
-        snprintf(descriptor, sizeof descriptor, "%d", held);
-        if (setenv(i ? "MINIOS_DPKG_DB_FD" : "MINIOS_DPKG_FRONTEND_FD", descriptor, 1))
-            die("cannot export lock descriptor");
-        g_free(path);
-    }
-    execvp(command[0], command);
-    die("cannot execute %s: %s", command[0], strerror(errno));
-}
 int main(int argc, char **argv) {
     if (argc == 5 && !strcmp(argv[1], "split")) split(argv[2], argv[3], argv[4]);
     else if (argc >= 3 && !strcmp(argv[1], "compose")) {
@@ -439,7 +414,7 @@ int main(int argc, char **argv) {
     else if ((argc == 3 || argc == 4) && !strcmp(argv[1], "pack")) pack(argv[2], argc == 4 ? argv[3] : NULL);
     else if (argc == 3 && !strcmp(argv[1], "validate")) {
         GHashTable *state = records(); apply_module(state, argv[2]); g_hash_table_destroy(state);
-    } else if (argc >= 4 && !strcmp(argv[1], "locked")) locked(argv[2], argv + 3);
+    } else if (argc >= 4 && !strcmp(argv[1], "locked")) minios_dpkg_locked("minios-dpkg-state", argv[2], argv + 3);
     else {
         fputs("Usage: minios-dpkg-state split BEFORE AFTER NEW_STATUS_D\n"
               "       minios-dpkg-state compose OUTPUT [MODULE_ROOT ...] (bottom to top)\n"

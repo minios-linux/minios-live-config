@@ -6,7 +6,7 @@ patched dpkg is required. GLib is the only non-libc runtime dependency.
 
 ## Format 1
 
-Each package-bearing module contains `var/lib/dpkg/status.d/`:
+A format-1 module that changes package state contains `var/lib/dpkg/status.d/`:
 
 - `format`: exactly `minios-dpkg-state 1` followed by LF;
 - `records/`: complete deb822 status records added or semantically changed;
@@ -17,8 +17,9 @@ literal colon separates the two field values). Empty architecture is permitted
 for residual dpkg records. Contents, not names alone, determine identity; loaders
 check both. Each file contains exactly one complete record. State fields,
 multi-line values and unknown dpkg fields are retained. There are no md5sums in
-status.d. A missing status.d means the module has no package-state changes.
-Legacy monolithic module status files are rejected, even alongside status.d.
+status.d. A format-1 module without package-state changes may omit `status.d/`.
+Format-1 tooling rejects legacy monolithic status files. The live loader can
+boot an entirely legacy chain, but rejects chains that mix the two formats.
 
 Apply module directories in actual bottom-to-top order. Later explicit records
 replace earlier records, including downgrades; a missing record is not a removal.
@@ -55,20 +56,49 @@ live upper. Persistence checkpoints (changes.sb) retain ordinary status and are
 not decomposed. Raw folder converters require already prepared metadata or an
 explicit build baseline; they must not guess one from the host's current state.
 
+## Live boot
+
+Before running components, live-config assembles a full writable status from
+format-1 metadata and reconciles it with saved changes in both `simple` and
+`merged` modes. This requires `minios-dpkg-state`. On an all-legacy chain,
+`simple` uses the effective full `/var/lib/dpkg/status` already visible in
+the live filesystem without locking or modifying it. Legacy `merged`
+reconciles the modules' full status snapshots with saved changes. Neither
+legacy mode needs `minios-dpkg-state`.
+
+The `config-module-mode` component separately merges module users and groups
+and starts rebuilding system caches in `merged` mode.
+
+The runtime frontend requires both the bundles and changes directories. Branch
+order comes from the AUFS inventory, the active AUFS sysfs branches on older
+initramfs images, or the OverlayFS lowerdir. Initramfs paths are translated to
+their runtime location.
+
 ## Writable status reconciliation
 
-`minios-update-dpkg-merge` combines the composed module status with the writable
-status and the preceding module-only baseline. A regular empty baseline means
-that the previous module set had no packages; it is not a missing baseline.
-The existing `/dev/null` sentinel selects first-run/bootstrap behavior.
-The runtime frontend requires both the bundles and changes directories. Branch
-order comes from the AUFS inventory or OverlayFS lowerdir, including initramfs
-paths translated to their runtime location. Only `status` is synthesized.
+`minios-update-dpkg-merge` combines the assembled module status (or legacy
+snapshots in `merged` mode) with the writable status and the preceding
+module-only baseline. A regular empty baseline means that the previous module
+set had no packages. The `/dev/null` sentinel selects first-run behavior.
 When the baseline changes, `.minios-merge/pending` stages the replacement pair.
 After interruption, a published status is never replayed over dpkg's edits:
 the frontend completes the pending baseline before comparing the snapshots.
 
-### Recovering a 12.0.0 persistence statoverride
+Legacy `merged` prefers versioned records to duplicate, versionless selection
+records. On the first refresh of old persistence, it retains local selections
+and unfinished dpkg states even when there is no previous module baseline.
+
+### Statoverride
+
+For format 1, dpkg manages `statoverride` normally. Legacy `merged`
+also reconciles `statoverride` by path. The highest module
+branch supplies a path when modules disagree; a saved module baseline lets
+subsequent refreshes retain local overrides and removals. When a persisted
+registry predates this baseline, the existing registry takes precedence in
+full. Conflicting entries for the same path in a single registry need manual
+review.
+
+#### Recovering a 12.0.0 persistence statoverride
 
 12.0.0 wrote `/var/lib/dpkg/statoverride` into persistence even without local
 edits. It did not save the original module-only registry, so the new frontend
@@ -88,7 +118,7 @@ registry). Back in the persistent system, with no package operation running:
    it with `dpkg-statoverride --admindir="$work" --list` (no entries is valid
    for an empty file). Run this in the affected system so local users/groups
    resolve normally.
-3. Install the reviewed registry through the **merged** root, under dpkg's
+3. Install the reviewed registry through the live root, under dpkg's
    locks. For example, as root:
 
    ```sh
@@ -105,6 +135,8 @@ upper is available offline, remove only its obsolete copy while the session
 is unmounted, after backing it up. The next boot then inherits the module
 registry directly, including future module changes. Do not unlink it through
 the running union: that can hide the lower file with a whiteout.
+
+### Local package changes
 
 A change solely to the desired selection (the first word of `Status`, such as
 `install` to `hold`) is applied to the new module record. Its new version,

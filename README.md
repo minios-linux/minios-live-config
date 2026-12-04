@@ -25,6 +25,20 @@ Kernel parameters take precedence. Media configuration takes precedence over roo
 
 `LIVE_SECURITY_PROFILE` is not a runtime option. Applications may offer profiles, but they must save the concrete settings enforced by this package.
 
+## Module mode
+
+Set `module-mode=simple|merged` at boot or use `LIVE_MODULE_MODE` in the
+live-config configuration. The default is `simple`.
+
+| Module package metadata | `simple` | `merged` |
+| --- | --- | --- |
+| Format 1 (`var/lib/dpkg/status.d/`) | Assemble writable dpkg status from the mounted modules and reconcile saved changes. | Same dpkg status assembly and reconciliation. |
+| Legacy (`var/lib/dpkg/status`) | Use the full status already visible in the live filesystem. | Reconcile the modules' full status snapshots with saved changes. |
+
+Dpkg status preparation runs before the live-config components. Separately,
+in `merged` mode the `config-module-mode` component merges module users and
+groups and starts rebuilding system caches.
+
 ## Network
 
 `LIVE_NETWORK_METHOD` accepts `dhcp`, `static`, or `off`. Unset and `dhcp` preserve the image's existing network setup. Static and off modes select a wired interface explicitly or require exactly one eligible wired interface. `LIVE_NETWORK_BACKEND=auto` prefers NetworkManager and falls back to ifupdown. Successful one-time application is stamped at `/var/lib/live/config/network`.
@@ -65,18 +79,22 @@ See `live-config(7)` for all boot parameters and variables and `capabilities/REA
 
 ### Module package state (format 1)
 
-Package-bearing modules must contain decomposed `var/lib/dpkg/status.d` metadata.
-Legacy modules containing a full `var/lib/dpkg/status` are rejected. Rebuild the
-entire module chain when upgrading to live-config 12. The running system retains
-an ordinary writable status file; decomposition happens only during module export.
+New package-bearing modules use decomposed `var/lib/dpkg/status.d/` metadata.
+Rebuild the entire module chain when switching an image to format 1.
+Updating live-config on an entirely legacy image does not require conversion.
+The live loader rejects a chain that mixes the two formats. The running
+system uses an ordinary writable status file; decomposition happens only
+during module export.
 The lightweight `minios-dpkg-state` binary package is built from this same source
-and is usable on build hosts without installing a live-config backend.
+and is usable on build hosts without installing a live-config backend. It is
+required on format-1 images; legacy live boots do not need it.
 See [the format](doc/dpkg-state.md) and [integration points](doc/dpkg-state-integration.md).
 
 The dpkg merge helper is built from `src/minios-update-dpkg-merge.c` and installed
 at `/usr/lib/live/minios-update-dpkg-merge`. It reconciles mounted-module state
 with the full status database in persistent changes and the previous module-only
-baseline. The frontend retains responsibility for locking and atomic publication.
+baseline. The helper holds dpkg's locks while the frontend publishes the
+reconciled files.
 
 Building requires a C11 compiler, pkg-config and GLib development headers.
 `make test` also requires Bats and jq and runs shell regression suites alongside

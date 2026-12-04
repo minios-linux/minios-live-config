@@ -1,3 +1,4 @@
+debian/90minios-live-config-dpkg-state etc/apt/apt.conf.d
 usr/bin/live-*
 usr/sbin
 usr/lib/live
