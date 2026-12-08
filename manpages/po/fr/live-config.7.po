@@ -27,14 +27,14 @@ msgstr "LIVE-CONFIG"
 #. type: TH
 #: en/live-config.7:11
 #, no-wrap
-msgid "2026-12-04"
-msgstr "2026-12-04"
+msgid "2026-12-08"
+msgstr "2026-12-08"
 
 #. type: TH
 #: en/live-config.7:11
 #, no-wrap
-msgid "12.1.0"
-msgstr "12.1.0"
+msgid "12.2.0"
+msgstr "12.2.0"
 
 #. type: TH
 #: en/live-config.7:11

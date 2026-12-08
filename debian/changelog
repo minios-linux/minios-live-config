@@ -1,3 +1,19 @@
+minios-live-config (12.2.0) unstable; urgency=medium
+
+  * In merged mode, rebuild caches from the active filesystem so applications
+    see added modules and drop stale entries after a module is disabled.
+    Refresh GIO, GdkPixbuf and GTK modules, icon themes, MIME and desktop
+    databases, GSettings schemas, font indexes and the udev hardware database.
+  * Keep the full boot-time refresh in the background. During a running
+    session, refresh the cache groups and icon themes affected by the module.
+    Serialize overlapping refreshes and log generator failures.
+  * Rebuild the kernel module index and load add-on drivers through modprobe
+    so dependencies and local policy are respected, including for .ko.zst
+    modules. At runtime, load drivers only from the newly attached bundle;
+    on detach, update the index without loading any drivers.
+
+ -- crims0n <crims0n@minios.dev>  Tue, 08 Dec 2026 15:15:39 +0300
+
 minios-live-config (12.1.0) unstable; urgency=medium
 
   * Boot homogeneous legacy module chains without minios-dpkg-state:

@@ -2,99 +2,401 @@
 # Author: sfs <https://puppyrrus.org>
 # Author: crims0n <https://minios.dev>
 
-[ ! "$1" ] && echo "Updates cache for all bundles
-    Usage:   $0 [bundles mount points location]
-    Example: $0 /run/initramfs/memory/bundles" && exit 1
-
-# Ensure the script is run as root
-if [ "$(id -u)" -ne 0 ]; then
-    echo "This script must be run as root!"
+if [[ $# != 1 || ! -d $1 ]]; then
+    printf 'Usage: %s BUNDLES_DIRECTORY\n' "$0" >&2
+    exit 1
+fi
+if [[ $(id -u) != 0 ]]; then
+    printf '%s must be run as root\n' "$0" >&2
     exit 1
 fi
 
-# System-wide caches must stay readable regardless of the caller's umask.
+BUNDLES=$1
+[[ $BUNDLES == /* ]] || BUNDLES=$PWD/$BUNDLES
+ROOT=
+LOG_DIR="$ROOT/var/log/minios"
+FAILED=0
+
+# These are system-wide caches, regardless of the caller's environment.
 umask 022
+export HOME="$ROOT/root" LC_ALL=C
+shopt -s nullglob
+set -o pipefail
 
-. /usr/lib/live/config.sh
-if minios_debug_enabled; then
-    mkdir -p /var/log/minios
-    (umask 077; : >/var/log/minios/minios-update-cache.trace.log)
-    chmod 600 /var/log/minios/minios-update-cache.trace.log
-    exec 19>/var/log/minios/minios-update-cache.trace.log
-    BASH_XTRACEFD=19
-    PS4='${LINENO}: '
-    set -x
-fi
+# sb supplies one group per line. Without a runtime selection, refresh all
+# caches, including entries left by modules removed between two boots.
+WANTED=${MINIOS_CACHE_GROUPS-all}
+wants() {
+    [[ $WANTED == all || $'\n'$WANTED$'\n' == *$'\n'"$1"$'\n'* ]]
+}
 
-# Function to update various system caches from bundles
-update_caches() {
-    if [ ! "$UPDATE_MIME" ] && [ -d "$1/usr/share/mime/" ]; then
-        UPDATE_MIME=true
-        update-mime-database /usr/share/mime &
-    fi
-    if [ ! "$UPDATE_BUFFERS" ] && [ -d "$1/usr/lib/gdk-pixbuf-2.0/" ]; then
-        UPDATE_BUFFERS=true
-        gdk-pixbuf-query-loaders --update-cache &
-    fi
-    if [ ! "$UPDATE_ICONS" ] && [ -d "$1/usr/share/icons/hicolor/" ]; then
-        UPDATE_ICONS=true
-        gtk-update-icon-cache -f -i -q /usr/share/icons/hicolor &
-    fi
-    if [ ! "$UPDATE_SCHEMAS" ] && [ -d "$1/usr/share/glib-2.0/schemas/" ]; then
-        UPDATE_SCHEMAS=true
-        glib-compile-schemas /usr/share/glib-2.0/schemas/ &
-    fi
-    if [ ! "$UPDATE_APPLICATIONS" ]; then
-        if [ -d "$1/usr/share/applications/" -o -d "$1/usr/local/share/applications/" ]; then
-            UPDATE_APPLICATIONS=true
-            update-desktop-database -q &
-            touch /usr/share/applications/screensavers &
-        fi
-    fi
-    if [ ! "$FCNEED" ]; then
-        for FONT_DIR in /usr/share/fonts{,/default}/TTF /usr/X11R6/lib/X11/fonts/TTF; do
-            if [ -d "$1/${FONT_DIR}" ]; then
-                FCNEED=true
-                mkfontscale ${FONT_DIR} &
-                mkfontdir ${FONT_DIR} &
-            fi
-        done
-        [ $FCNEED ] && fc-cache -f -s &
+report_failure() {
+    local MESSAGE=$1
+    FAILED=1
+    printf 'minios-update-cache: %s\n' "$MESSAGE" >&2
+    if mkdir -p -- "$LOG_DIR"; then
+        printf '%s %s\n' "$(date -Is)" "$MESSAGE" >>"$LOG_DIR/minios-update-cache.errors.log"
     fi
 }
 
-# Function to configure kernel modules from bundles
-configure_kernel_modules() {
-    for MODULE_PATH in $(find $BUNDLES -type d -path "*/lib/modules/*$(uname -r)" -exec find {} -type f \( -name "*.ko" -o -name "*.ko.gz" -o -name "*.ko.xz" \) \; 2>/dev/null | egrep -v "$BUNDLES/(01-kernel|$CORE_BUNDLE_PREFIX)"); do
-        MODULE_NAME="$(basename $MODULE_PATH | sed 's/.[gx]z$//')"
-        [ "$(cat /etc/modprobe.d/*.conf | awk '/^blacklist / && / '$MODULE_NAME'$/ {print $2}')" ] && continue
-        [ "$(lsmod | egrep '^'$MODULE_NAME' ')" ] && continue # module already loaded -> next MODULE_PATH
-        if [ ! "$DEPMOD" ]; then                              # if DEPMOD is empty, i.e. depmod did not
-            insmod "$MODULE_PATH" && continue
-            depmod && DEPMOD=true
+run() {
+    local STATUS
+    "$@" 8>&- && return 0
+    STATUS=$?
+    report_failure "$* failed (exit $STATUS)"
+    return "$STATUS"
+}
+
+# Boot starts this helper in the background. A runtime refresh must finish
+# after any earlier refresh so its output reflects the latest merged root.
+if ! exec 8>"$ROOT/run/minios-update-cache.lock" || ! flock -x 8; then
+    report_failure 'cannot acquire the cache refresh lock'
+    exit 1
+fi
+
+# shellcheck source=frontend/config.sh
+if ! . "$ROOT/usr/lib/live/config.sh"; then
+    report_failure 'cannot load the live config library'
+    exit 1
+fi
+if minios_debug_enabled; then
+    if mkdir -p -- "$LOG_DIR" &&
+        (umask 077; : >"$LOG_DIR/minios-update-cache.trace.log") &&
+        chmod 600 "$LOG_DIR/minios-update-cache.trace.log" &&
+        exec 19>"$LOG_DIR/minios-update-cache.trace.log"; then
+        BASH_XTRACEFD=19
+        PS4='${LINENO}: '
+        set -x
+    else
+        report_failure 'cannot open the debug trace'
+    fi
+fi
+
+find_tool() {
+    local TOOL_NAME=$1 DIR
+    shift
+    for DIR; do
+        if [[ -f $DIR/$TOOL_NAME && -x $DIR/$TOOL_NAME ]]; then
+            printf '%s\n' "$DIR/$TOOL_NAME"
+            return
         fi
-        modprobe "$MODULE_NAME"
+    done
+    command -v "$TOOL_NAME"
+}
+
+cache_exists() {
+    [[ -e $1 || -L $1 ]]
+}
+
+LIBDIRS=()
+for LIBDIR in "$ROOT"/usr/lib/{x86_64,i386}-linux-gnu; do
+    [[ ! -d $LIBDIR ]] || LIBDIRS+=("$LIBDIR")
+done
+
+find_schema_compiler() {
+    local TRIPLET
+    command -v glib-compile-schemas && return
+    # dpkg identifies the userspace even when i386 runs on a 64-bit kernel.
+    case $(dpkg --print-architecture 2>/dev/null) in
+        amd64) TRIPLET=x86_64-linux-gnu ;;
+        i386)  TRIPLET=i386-linux-gnu ;;
+        *) return 1 ;;
+    esac
+    find_tool glib-compile-schemas "$ROOT/usr/lib/$TRIPLET/glib-2.0"
+}
+
+refresh_desktop() {
+    local SHARE DIR ICON_CACHE ICON_TOOL SCHEMA_TOOL ICONS=false
+    if wants icons || [[ $WANTED == *'/share/icons/'* ]]; then
+        ICONS=true
+        ICON_TOOL=$(find_tool gtk-update-icon-cache) || ICON_TOOL=$(find_tool gtk4-update-icon-cache)
+    fi
+    if wants schemas && [[ -d $ROOT/usr/share/glib-2.0/schemas || -d $ROOT/usr/local/share/glib-2.0/schemas ]]; then
+        SCHEMA_TOOL=$(find_schema_compiler)
+    fi
+    for SHARE in "$ROOT"/{usr/share,usr/local/share}; do
+        DIR=$SHARE/mime
+        if wants mime && command -v update-mime-database >/dev/null &&
+            { [[ -d $DIR/packages ]] || cache_exists "$DIR/mime.cache"; }; then
+            # The last package directory may disappear while generated files
+            # survive in the writable branch. Let the writer clean those up.
+            if [[ -d $DIR/packages ]] || run mkdir -p -- "$DIR/packages"; then
+                run update-mime-database "$DIR"
+            fi
+        fi
+        if wants desktop && [[ -d $SHARE/applications ]] && command -v update-desktop-database >/dev/null; then
+            run update-desktop-database -q "$SHARE/applications"
+        fi
+        if [[ -d $SHARE/glib-2.0/schemas && $SCHEMA_TOOL ]]; then
+            run "$SCHEMA_TOOL" "$SHARE/glib-2.0/schemas"
+        fi
+        $ICONS || continue
+        for DIR in "$SHARE"/icons/*; do
+            wants icons || wants "${DIR#"$ROOT"/}" || continue
+            [[ -d $DIR && ! -L $DIR ]] || continue
+            ICON_CACHE=$DIR/icon-theme.cache
+            if [[ -f $DIR/index.theme && $ICON_TOOL ]]; then
+                # The union can change below this directory without changing
+                # the index mtime. The writer also removes caches of empty themes.
+                run "$ICON_TOOL" -f -i -q "$DIR"
+            elif cache_exists "$ICON_CACHE"; then
+                # Without a theme index or a generator, discard the stale cache.
+                # GTK can then look up icons from the files on disk.
+                run rm -f -- "$ICON_CACHE"
+            fi
+        done
     done
 }
 
-BUNDLES="$1"
-CORE_BUNDLE_PREFIX="00-core"
-BEXT="sb"
+refresh_fonts() {
+    local DIR
+    if command -v fc-cache >/dev/null; then
+        # A remounted layer can change fonts without advancing directory mtimes.
+        run_checked_writer /dev/null fc-cache -f -s
+    fi
+    # X11 core font indexes are separate from Fontconfig's configured directories.
+    for DIR in "$ROOT"/usr/share/fonts/X11/*; do
+        [[ -d $DIR && ! -L $DIR ]] || continue
+        case ${DIR##*/} in
+            encodings|util) continue ;;
+        esac
+        if command -v mkfontscale >/dev/null; then
+            run mkfontscale "$DIR" || continue
+        fi
+        if command -v mkfontdir >/dev/null; then
+            run mkfontdir "$DIR"
+        fi
+    done
+}
 
+# These writers report some failures on stderr with status zero.
+run_checked_writer() {
+    local DESTINATION=$1 DIAGNOSTICS STATUS=0
+    shift
+    DIAGNOSTICS=$("$@" 8>&- 2>&1 >"$DESTINATION") || STATUS=$?
+    if ((STATUS != 0)); then
+        report_failure "$* failed (exit $STATUS)${DIAGNOSTICS:+: $DIAGNOSTICS}"
+        return 1
+    elif [[ $DIAGNOSTICS ]]; then
+        report_failure "$* reported errors: $DIAGNOSTICS"
+        return 1
+    fi
+}
 
-export HOME=/root
-export LC_ALL=C
+# Publish Pixbuf's stdout atomically rather than redirecting over the cache.
+write_pixbuf_cache() {
+    local CACHE_FILE=$1 TOOL=$2 TEMP
+    shift 2
+    if ! TEMP=$(mktemp -- "$CACHE_FILE.XXXXXX"); then
+        report_failure "cannot create a temporary cache for $CACHE_FILE"
+        return 1
+    fi
+    if GDK_PIXBUF_MODULEDIR="${CACHE_FILE%/*}/loaders" run_checked_writer "$TEMP" "$TOOL" "$@" &&
+        run chmod 644 "$TEMP" && run mv -fT -- "$TEMP" "$CACHE_FILE"; then
+        return 0
+    fi
+    run rm -f -- "$TEMP"
+}
 
-# Update library cache using ldconfig
-ldconfig
+refresh_pixbuf() {
+    local LIB DIR TOOL MODULE
+    local PIXBUF_ABI=gdk-pixbuf-2.0/2.10.0
+    local -a LEGACY=() LOADERS=()
 
-# Iterate over all bundles except for the core bundle and call update_caches function for each of them
-for BUNDLE in $(ls -d $BUNDLES/*.$BEXT | egrep -v "^$BUNDLES/00"); do
-    update_caches "$BUNDLE"
-done
+    # Debian's loader trigger also accepts plugins in the pre-multiarch directory.
+    for MODULE in "$ROOT/usr/lib/$PIXBUF_ABI"/loaders/*.so; do
+        [[ ! -f $MODULE ]] || LEGACY+=("$MODULE")
+    done
+    for LIB in "${LIBDIRS[@]}"; do
+        DIR=$LIB/$PIXBUF_ABI
+        TOOL=$LIB/gdk-pixbuf-2.0/gdk-pixbuf-query-loaders
+        [[ -f $TOOL && -x $TOOL ]] || continue
+        if [[ ! -d $DIR/loaders ]] && ! cache_exists "$DIR/loaders.cache" &&
+            ((${#LEGACY[@]} == 0)); then
+            continue
+        fi
+        LOADERS=()
+        for MODULE in "$DIR"/loaders/*.so; do
+            [[ ! -f $MODULE ]] || LOADERS+=("$MODULE")
+        done
+        if [[ -d $DIR ]] || run mkdir -p -- "$DIR"; then
+            write_pixbuf_cache "$DIR/loaders.cache" "$TOOL" "${LOADERS[@]}" "${LEGACY[@]}"
+        fi
+    done
+}
 
-# Cache updates are part of the module transaction; do not return while they are still running.
-wait
+refresh_gtk_immodules() {
+    local LIB=$1 GTK=$2 ABI=$3 PKG=$4
+    local DIR=$LIB/gtk-$GTK/$ABI MODULE TOOL
+    local -a MODULES=()
+    for MODULE in "$DIR"/immodules/*.so; do
+        [[ ! -f $MODULE ]] || MODULES+=("$MODULE")
+    done
+    # GTK 2 additionally loads input methods installed in the old libdir.
+    if [[ $GTK == 2.0 ]]; then
+        for MODULE in "$ROOT/usr/lib/gtk-$GTK/$ABI"/immodules/*.so; do
+            [[ ! -f $MODULE ]] || MODULES+=("$MODULE")
+        done
+    fi
+    if ((${#MODULES[@]} == 0)); then
+        if cache_exists "$DIR/immodules.cache"; then
+            run rm -f -- "$DIR/immodules.cache"
+        fi
+    elif TOOL=$(find_tool "gtk-query-immodules-$GTK" "$LIB/$PKG" "$LIB/${PKG}t64" "$LIB/gtk-$GTK"); then
+        if [[ -d $DIR ]] || run mkdir -p -- "$DIR"; then
+            GTK_IM_MODULE_FILE="$DIR/immodules.cache" run "$TOOL" --update-cache "${MODULES[@]}"
+        fi
+    fi
+}
 
-# Call configure_kernel_modules function to load kernel modules from bundles
-configure_kernel_modules
+refresh_library_caches() {
+    local LIB DIR TOOL
+    local -a GIO_DIRS
+    if wants pixbuf; then refresh_pixbuf; fi
+    for LIB in "${LIBDIRS[@]}"; do
+        GIO_DIRS=()
+        # GTK 4 input methods and print backends are GIO modules.
+        for DIR in "$LIB/gio/modules" "$LIB/gtk-4.0/4.0.0/"{immodules,printbackends}; do
+            [[ ! -d $DIR ]] || GIO_DIRS+=("$DIR")
+        done
+        if wants gio && ((${#GIO_DIRS[@]})); then
+            if TOOL=$(find_tool gio-querymodules "$LIB/glib-2.0"); then
+                run_checked_writer /dev/null "$TOOL" "${GIO_DIRS[@]}"
+            else
+                # GIO can query modules itself when no cache is present.
+                for DIR in "${GIO_DIRS[@]}"; do
+                    if cache_exists "$DIR/giomodule.cache"; then
+                        run rm -f -- "$DIR/giomodule.cache"
+                    fi
+                done
+            fi
+        fi
+        if wants gtk; then
+            refresh_gtk_immodules "$LIB" 2.0 2.10.0 libgtk2.0-0
+            refresh_gtk_immodules "$LIB" 3.0 3.0.0 libgtk-3-0
+        fi
+    done
+}
+
+refresh_hwdb() {
+    local -a INPUT=("$ROOT"/{etc,run,usr/local/lib,usr/lib,lib}/udev/hwdb.d/*.hwdb)
+    if ((${#INPUT[@]} == 0)) && ! cache_exists "$ROOT/etc/udev/hwdb.bin"; then
+        return 0
+    fi
+    if command -v systemd-hwdb >/dev/null; then
+        run systemd-hwdb update
+    elif command -v udevadm >/dev/null; then
+        run udevadm hwdb --update
+    fi
+}
+
+load_bundle_modules() {
+    local TREE=$1 MERGED=$2 FILE MODULE_PATH MODULE_NAME FILENAME INDEXED_PATH
+    find "$TREE" -type f \( -name '*.ko' -o -name '*.ko.gz' -o -name '*.ko.xz' -o -name '*.ko.zst' \) -print0 |
+        (
+            FAILED=0
+            while IFS= read -r -d '' FILE; do
+                MODULE_PATH=$MERGED/${FILE#"$TREE"/}
+                [[ -f $MODULE_PATH ]] || continue
+                # The writable session can override a newly attached driver.
+                if [[ ${MINIOS_DRIVER_BUNDLE-all} != all ]]; then
+                    cmp -s -- "$FILE" "$MODULE_PATH"
+                    case $? in
+                        0) ;;
+                        1) continue ;;
+                        *) report_failure "cannot compare driver $MODULE_PATH"; continue ;;
+                    esac
+                fi
+                if ! MODULE_NAME=$(modinfo -F name "$MODULE_PATH" 8>&-) || [[ ! $MODULE_NAME =~ ^[[:alnum:]_][[:alnum:]_-]*$ ]]; then
+                    report_failure "cannot identify kernel module $MODULE_PATH"
+                    continue
+                fi
+                MODULE_NAME=${MODULE_NAME//-/_}
+                [[ ! -d $ROOT/sys/module/$MODULE_NAME ]] || continue
+                FILENAME=${MODULE_PATH##*/}
+                FILENAME=${FILENAME%%.*}
+                FILENAME=${FILENAME//-/_}
+                if [[ $FILENAME != "$MODULE_NAME" ]]; then
+                    # kmod applies configuration to the indexed filename;
+                    # a rename could bypass policy for the internal name.
+                    report_failure "not loading $MODULE_PATH: indexed name '$FILENAME' differs from module name '$MODULE_NAME'"
+                    continue
+                fi
+                # Check that kmod sees this file, not an alias, built-in, or
+                # different copy from another directory in its module tree.
+                if ! INDEXED_PATH=$(modinfo -F filename -- "$MODULE_NAME" 8>&-) || [[ $INDEXED_PATH != /* || ! $INDEXED_PATH -ef $MODULE_PATH ]]; then
+                    report_failure "not loading $MODULE_PATH: kmod does not resolve '$MODULE_NAME' to this file"
+                    continue
+                fi
+                # Use the same default configuration and directory as modinfo.
+                MODPROBE_OPTIONS='' run modprobe --use-blacklist -- "$MODULE_NAME"
+            done
+            exit "$FAILED"
+        )
+}
+
+refresh_kernel() {
+    local KERNEL BUNDLE LIB TREE MERGED DIAGNOSTICS
+    local -a TARGETS
+    if ! KERNEL=$(uname -r); then
+        report_failure 'cannot determine the running kernel release'
+        return 1
+    fi
+    [[ -d $ROOT/lib/modules/$KERNEL || -d $ROOT/usr/lib/modules/$KERNEL ]] || return 0
+    # Index the module directory that kmod uses by default. Overriding it
+    # just for depmod could produce indexes that modprobe cannot use.
+    # Quick mode compares mtimes and misses removals from the union.
+    if ! DIAGNOSTICS=$(depmod -a "$KERNEL" 8>&- 2>&1 >/dev/null) ||
+        [[ $DIAGNOSTICS == *'depmod: ERROR:'* ]]; then
+        report_failure "depmod failed for $KERNEL: $DIAGNOSTICS"
+        return 1
+    fi
+    [[ ! $DIAGNOSTICS ]] || printf '%s\n' "$DIAGNOSTICS" >&2
+    # Mounts are directories; the extension is configurable at boot.
+    case ${MINIOS_DRIVER_BUNDLE-all} in
+        '') return 0 ;; # Detach: only rebuild the index.
+        all) TARGETS=("$BUNDLES"/*) ;; # Boot: inspect all add-ons.
+        *)
+            if [[ ${MINIOS_DRIVER_BUNDLE%/*} != "$BUNDLES" || ! -d $MINIOS_DRIVER_BUNDLE ]]; then
+                report_failure "invalid driver bundle: $MINIOS_DRIVER_BUNDLE"
+                return 1
+            fi
+            TARGETS=("$MINIOS_DRIVER_BUNDLE")
+            ;;
+    esac
+    for BUNDLE in "${TARGETS[@]}"; do
+        [[ -d $BUNDLE && ! -L $BUNDLE ]] || continue
+        case ${BUNDLE##*/} in
+            00-core*|01-kernel*) continue ;;
+        esac
+        for LIB in lib usr/lib; do
+            TREE=$BUNDLE/$LIB/modules/$KERNEL
+            MERGED=$ROOT/$LIB/modules/$KERNEL
+            # A bundle's usrmerge symlink may point outside its mount point.
+            [[ ! -L $BUNDLE/$LIB && ! -L $BUNDLE/$LIB/modules &&
+                ! -L $TREE && -d $TREE && -d $MERGED ]] || continue
+            load_bundle_modules "$TREE" "$MERGED" ||
+                report_failure "kernel module refresh failed for $TREE"
+        done
+    done
+}
+
+if wants ldconfig; then run ldconfig; fi
+(
+    FAILED=0
+    if wants kernel; then refresh_kernel; fi
+    exit "$FAILED"
+) &
+KERNEL_PID=$!
+(
+    FAILED=0
+    if wants fonts; then refresh_fonts; fi
+    exit "$FAILED"
+) &
+FONTS_PID=$!
+refresh_library_caches
+refresh_desktop
+if wants hwdb; then refresh_hwdb; fi
+wait "$KERNEL_PID" || FAILED=1
+wait "$FONTS_PID" || FAILED=1
+exit "$FAILED"

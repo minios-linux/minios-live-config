@@ -56,6 +56,7 @@ Config() {
     # Configuring the system to operate in 'merged' mode
     if [ "$LIVE_MODULE_MODE" = "merged" ]; then
         echo "Configuring the system to operate in 'merged' mode."
+        mkdir -p /var/log/minios || return 1
 
         if [ -x /usr/sbin/minios-update-users ]; then
             echo "Updating users with minios-update-users"
@@ -64,7 +65,7 @@ Config() {
 
         if [ -x /usr/sbin/minios-update-cache ]; then
             echo "Updating cache with minios-update-cache"
-            minios-update-cache "$BUNDLES" >/var/log/minios/minios-update-cache.output.log 2>&1 &
+            MINIOS_CACHE_GROUPS=all MINIOS_DRIVER_BUNDLE=all /usr/sbin/minios-update-cache "$BUNDLES" >/var/log/minios/minios-update-cache.output.log 2>&1 &
         fi
 
         # dpkg state is prepared synchronously by live-config before components.
